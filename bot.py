@@ -141,25 +141,37 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "The pack may not have been created as 'custom_emoji' type."
             )
 
-        # 6 ── Build emoji-grid message using HTML tg-emoji tags ──────────────────
-        # HTML is simpler and avoids any manual UTF-16 offset calculation bugs.
-        # <tg-emoji emoji-id="ID">❓</tg-emoji> renders as the custom emoji for all clients.
+        pack_link = f"https://t.me/addemoji/{pack_name}"
+        keyboard   = InlineKeyboardMarkup([[InlineKeyboardButton("➕ Добавить emoji-пак", url=pack_link)]])
+
+        # Log a sample ID so you can verify in Heroku logs
+        print(f"[pack] sample custom_emoji_id: {stickers_list[0].custom_emoji_id!r}")
+
+        # 6a ── Send "Add pack first" instruction ─────────────────────────────
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=(
+                f"✅ Готово! Пак создан: {cols}×{rows} ({total} эмодзи)\n\n"
+                "👆 <b>Добавь пак</b> — и фото появится в сообщении ниже 👇"
+            ),
+            parse_mode="HTML",
+            reply_markup=keyboard,
+            reply_to_message_id=update.message.message_id,
+        )
+
+        # 6b ── Send emoji grid reconstruction ────────────────────────────────
+        # <tg-emoji emoji-id="ID"> renders as the tile once the user has the pack added.
         html_text = ""
         for i in range(total):
             cid = stickers_list[i].custom_emoji_id
-            html_text += f'<tg-emoji emoji-id="{cid}">🔎</tg-emoji>'
+            html_text += f'<tg-emoji emoji-id="{cid}">�</tg-emoji>'
             if (i + 1) % cols == 0:
                 html_text += "\n"
-
-        pack_link = f"https://t.me/addemoji/{pack_name}"
-        keyboard   = InlineKeyboardMarkup([[InlineKeyboardButton("➕ Add emoji pack", url=pack_link)]])
 
         await context.bot.send_message(
             chat_id=update.effective_chat.id,
             text=html_text,
             parse_mode="HTML",
-            reply_markup=keyboard,
-            reply_to_message_id=update.message.message_id,
         )
         await msg.delete()
 
