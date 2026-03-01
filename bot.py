@@ -101,18 +101,23 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         entities = []
         offset = 0
         
+        # Telegram uses UTF-16 code units for offsets/lengths.
+        # 🧩 (U+1F9E9) is above U+FFFF → surrogate pair → 2 UTF-16 units.
+        # \n is U+000A → 1 UTF-16 unit.
+        EMOJI_UTF16_LEN = 2  # surrogate pair
+        stickers_list = sticker_set.sticker_set.stickers if hasattr(sticker_set, 'sticker_set') else sticker_set.stickers
         for i in range(100):
             text += "🧩"
             entities.append(MessageEntity(
                 type=MessageEntity.CUSTOM_EMOJI,
                 offset=offset,
-                length=1,
-                custom_emoji_id=sticker_set.sticker_set.stickers[i].custom_emoji_id if hasattr(sticker_set, 'sticker_set') else sticker_set.stickers[i].custom_emoji_id
+                length=EMOJI_UTF16_LEN,
+                custom_emoji_id=stickers_list[i].custom_emoji_id
             ))
-            offset += 1
+            offset += EMOJI_UTF16_LEN
             if (i + 1) % 10 == 0:
                 text += "\n"
-                offset += 1
+                offset += 1  # \n = 1 UTF-16 unit
                 
         # 6. Success!
         await update.message.reply_text(text=text, entities=entities)
