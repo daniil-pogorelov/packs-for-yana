@@ -6,7 +6,7 @@ import threading
 import asyncio
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image, ImageDraw
-from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton
+from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton, BotCommand
 from telegram.error import Conflict
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 from telegram.request import HTTPXRequest
@@ -78,8 +78,21 @@ def make_preview(img_bytes: bytearray, cols: int, rows: int) -> io.BytesIO:
 # ── Bot handlers ───────────────────────────────────────────────────────────────
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "👋 Send me a photo!\n"
-        "I'll slice it into a custom emoji grid that reconstructs your image in chat."
+        "👋 Скинь мне фотку для конвертации в emoji-пак!\n"
+        "После конвертации ты получишь emoji-изображение и кнопку для добавления emoji-пака.\n\n"
+        "Нужна помощь? –> /help"
+    )
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "🛠 **Как использовать бота:**\n"
+        "1. Отправь мне любую фотку\n"
+        "2. Я разрежу её на квадратики и создам emoji-пак\n"
+        "3. Добавь emoji-пак\n"
+        "4. Сообщение автоматически отрендерится как emoji-пак!\n\n"
+        "_Подсказка: Отправь фотку как 'файл' чтобы сохранить прозрачность._"
+        "Сделал @xqhefner для Яны",
+        parse_mode="Markdown"
     )
 
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -173,6 +186,13 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await msg.edit_text(f"❌ Failed: {e}")
 
 # ── Main ───────────────────────────────────────────────────────────────────────
+async def post_init(application: Application):
+    """Sets the bot menu commands on startup."""
+    await application.bot.set_my_commands([
+        BotCommand("start", "Стартуем!"),
+        BotCommand("help", "Информация и помощь")
+    ])
+
 def main():
     if not BOT_TOKEN:
         print("Missing BOT_TOKEN")
@@ -181,8 +201,10 @@ def main():
     threading.Thread(target=run_dummy_server, daemon=True).start()
 
     request = HTTPXRequest(read_timeout=180, write_timeout=180, connect_timeout=30)
-    app = Application.builder().token(BOT_TOKEN).request(request).build()
+    app = Application.builder().token(BOT_TOKEN).request(request).post_init(post_init).build()
+    
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_command))
     app.add_handler(MessageHandler(filters.PHOTO, process_photo))
     app.add_handler(MessageHandler(
         filters.Document.IMAGE,
