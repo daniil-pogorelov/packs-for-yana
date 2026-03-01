@@ -1,12 +1,16 @@
 import os
 import io
 import math
+import time
 import threading
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image
 from telegram import Update, InputSticker, MessageEntity
+from telegram.error import Conflict
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+from telegram.request import HTTPXRequest
 
 # Environment Variables
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
@@ -33,44 +37,40 @@ def run_dummy_server():
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("👋 Send me a photo, and I'll slice it into a 10x10 (100 pieces) emoji grid!")
 
+# CPU-bound image slicing — runs in a thread so it doesn't block the event loop
+def slice_image(img_bytes: bytearray) -> list:
+    img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
+    cols, rows = 10, 10
+    piece_w = img.width // cols
+    piece_h = img.height // rows
+    blobs = []
+    for r in range(rows):
+        for c in range(cols):
+            left, top = c * piece_w, r * piece_h
+            right, bottom = (c + 1) * piece_w, (r + 1) * piece_h
+            piece = img.crop((left, top, right, bottom))
+            canvas = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+            piece.thumbnail((512, 512), Image.Resampling.LANCZOS)
+            canvas.paste(piece, ((512 - piece.width) // 2, (512 - piece.height) // 2))
+            out_io = io.BytesIO()
+            canvas.save(out_io, format="WEBP", quality=80)
+            out_io.name = "sticker.webp"
+            out_io.seek(0)
+            blobs.append(out_io)
+    return blobs
+
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = await update.message.reply_text("Processing 100 pieces natively... 🧩")
-    
+
     try:
         # 1. Download Image
         photo = update.message.photo[-1]
         file = await context.bot.get_file(photo.file_id)
         img_bytes = await file.download_as_bytearray()
-        img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
-        
-        # 2. Grid Setup (10x10 = 100)
-        cols, rows = 10, 10
-        piece_w = img.width // cols
-        piece_h = img.height // rows
-        
-        sticker_blobs = []
-        
-        # 3. Process each piece
-        for r in range(rows):
-            for c in range(cols):
-                # Crop
-                left, top = c * piece_w, r * piece_h
-                right, bottom = (c + 1) * piece_w, (r + 1) * piece_h
-                piece = img.crop((left, top, right, bottom))
-                
-                # Create perfect 512x512 Canvas (Solves Dimensions Error)
-                canvas = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-                piece.thumbnail((512, 512), Image.Resampling.LANCZOS)
-                
-                # Center piece on canvas
-                canvas.paste(piece, ((512 - piece.width) // 2, (512 - piece.height) // 2))
-                
-                # Save to buffer as WEBP (Telegram's favorite)
-                out_io = io.BytesIO()
-                canvas.save(out_io, format="WEBP")
-                out_io.name = "sticker.webp" # The "Secret Handshake"
-                out_io.seek(0)
-                sticker_blobs.append(out_io)
+
+        # 2. Slice image in a thread (CPU-bound, must not block event loop)
+        loop = asyncio.get_event_loop()
+        sticker_blobs = await loop.run_in_executor(None, slice_image, img_bytes)
 
         # 4. Create the Sticker Set (Limit 50 per create call)
         pack_name = f"grid_{int(update.message.date.timestamp())}_by_{BOT_USERNAME}"
@@ -131,15 +131,26 @@ def main():
     # Start dummy server in background
     threading.Thread(target=run_dummy_server, daemon=True).start()
 
-    # Build App
-    app = Application.builder().token(BOT_TOKEN).build()
-    
+    # Build App — raise timeouts to 120s to handle 50+ sequential API calls
+    request = HTTPXRequest(read_timeout=120, write_timeout=120, connect_timeout=30)
+    app = Application.builder().token(BOT_TOKEN).request(request).build()
+
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.PHOTO, process_photo))
-    
-    print("Bot is polling...")
-    # drop_pending_updates is an argument for run_polling, not the builder
-    app.run_polling(drop_pending_updates=True)
+
+    # Retry loop: handles Conflict errors that occur when Heroku
+    # overlaps old and new dyno instances during a restart.
+    while True:
+        try:
+            print("Bot is polling...")
+            app.run_polling(drop_pending_updates=True)
+            break  # clean exit
+        except Conflict:
+            print("Conflict: another instance is running. Retrying in 5s...")
+            time.sleep(5)
+        except Exception as e:
+            print(f"Unexpected error: {e}")
+            raise
 
 if __name__ == "__main__":
     main()
