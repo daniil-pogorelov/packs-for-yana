@@ -239,10 +239,12 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         print(f"[pack] sample custom_emoji_id: {stickers_list[0].custom_emoji_id!r}")
 
         # 6 ── Build & send emoji grid + button in ONE message ─────────────────
+        # Filter out any stickers that Telegram hasn't assigned a custom ID to yet
+        ready_stickers = [s for s in stickers_list if s.custom_emoji_id]
+        
         html_text = ""
-        for i in range(total):
-            cid = stickers_list[i].custom_emoji_id
-            html_text += f'<tg-emoji emoji-id="{cid}">\u2b50</tg-emoji>'
+        for i, sticker in enumerate(ready_stickers):
+            html_text += f'<tg-emoji emoji-id="{sticker.custom_emoji_id}">\u2b50</tg-emoji>'
             if (i + 1) % cols == 0:
                 html_text += "\n"
 
