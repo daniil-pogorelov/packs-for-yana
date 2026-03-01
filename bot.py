@@ -113,7 +113,7 @@ def main():
     threading.Thread(target=run_dummy_server, daemon=True).start()
 
     # Start the actual bot
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = Application.builder().token(BOT_TOKEN).drop_pending_updates(True).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.PHOTO, process_photo))
     
