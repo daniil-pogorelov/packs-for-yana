@@ -38,14 +38,13 @@ def compute_grid(W, H, target=80, max_cols=10, max_total=120):
 
 def slice_image(img_bytes: bytearray):
     """
-    Returns (blobs, cols, rows, orig_img_bytes).
-    Each blob is a 100×100 WEBP BytesIO (no alpha channel → always static).
+    Returns (blobs, cols, rows).
+    Each blob is a 100×100 WEBP BytesIO, center-cropped for full coverage (no letterbox).
     """
-    img = Image.open(io.BytesIO(img_bytes)).convert("RGB")  # RGB – no alpha
+    img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
     W, H = img.size
     cols, rows = compute_grid(W, H)
     piece_w, piece_h = W // cols, H // rows
-    total = cols * rows
 
     blobs = []
     for r in range(rows):
@@ -56,19 +55,20 @@ def slice_image(img_bytes: bytearray):
             bottom = min((r + 1) * piece_h, H)
             piece  = img.crop((left, top, right, bottom))
 
-            # Transparent 100×100 canvas so tile edges blend naturally
-            canvas = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
-            piece_rgba = piece.convert("RGBA")
-            piece_rgba.thumbnail((100, 100), Image.Resampling.LANCZOS)
-            canvas.paste(piece_rgba, ((100 - piece_rgba.width) // 2, (100 - piece_rgba.height) // 2))
+            # Center-crop to square so the tile fills 100×100 with no letterbox
+            pw, ph = piece.size
+            d      = min(pw, ph)
+            piece  = piece.crop(((pw - d) // 2, (ph - d) // 2,
+                                 (pw + d) // 2, (ph + d) // 2))
+            tile   = piece.resize((100, 100), Image.Resampling.LANCZOS)
 
             buf = io.BytesIO()
-            canvas.save(buf, format="WEBP", lossless=True)
+            tile.save(buf, format="WEBP", quality=85)
             buf.name = "sticker.webp"
             buf.seek(0)
             blobs.append(buf)
 
-    print(f"[slice] {W}×{H} → {cols}×{rows} ({total} tiles)")
+    print(f"[slice] {W}×{H} → {cols}×{rows} ({cols*rows} tiles)")
     return blobs, cols, rows
 
 def make_preview(img_bytes: bytearray, cols: int, rows: int) -> io.BytesIO:
@@ -141,33 +141,23 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "The pack may not have been created as 'custom_emoji' type."
             )
 
-        # 6 ── Build emoji-grid message ────────────────────────────────────────
-        # UTF-16 offsets: 🖼 (U+1F5BC) is above U+FFFF → surrogate pair → 2 units
-        # \n is U+000A → 1 unit
-        ELEN   = 2
-        text   = ""
-        ents   = []
-        offset = 0
+        # 6 ── Build emoji-grid message using HTML tg-emoji tags ──────────────────
+        # HTML is simpler and avoids any manual UTF-16 offset calculation bugs.
+        # <tg-emoji emoji-id="ID">❓</tg-emoji> renders as the custom emoji for all clients.
+        html_text = ""
         for i in range(total):
-            text += "🖼"
-            ents.append(MessageEntity(
-                type=MessageEntity.CUSTOM_EMOJI,
-                offset=offset,
-                length=ELEN,
-                custom_emoji_id=stickers_list[i].custom_emoji_id,
-            ))
-            offset += ELEN
+            cid = stickers_list[i].custom_emoji_id
+            html_text += f'<tg-emoji emoji-id="{cid}">🔎</tg-emoji>'
             if (i + 1) % cols == 0:
-                text += "\n"
-                offset += 1
+                html_text += "\n"
 
         pack_link = f"https://t.me/addemoji/{pack_name}"
         keyboard   = InlineKeyboardMarkup([[InlineKeyboardButton("➕ Add emoji pack", url=pack_link)]])
 
         await context.bot.send_message(
             chat_id=update.effective_chat.id,
-            text=text,
-            entities=ents,
+            text=html_text,
+            parse_mode="HTML",
             reply_markup=keyboard,
             reply_to_message_id=update.message.message_id,
         )
