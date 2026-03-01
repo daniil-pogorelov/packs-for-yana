@@ -8,6 +8,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image, ImageDraw
 from moviepy import VideoFileClip
+import moviepy.video.fx.all as vfx
 from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton, BotCommand
 from telegram.error import Conflict
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
@@ -98,11 +99,12 @@ def slice_gif(vid_bytes: bytearray):
                 right  = min((c + 1) * piece_w, W)
                 bottom = min((r + 1) * piece_h, H)
                 
-                piece = clip.crop(x1=left, y1=top, x2=right, y2=bottom)
+                # In moviepy v2.x, fx functions are used instead of clip methods
+                piece = vfx.crop(clip, x1=left, y1=top, x2=right, y2=bottom)
                 pw, ph = piece.size
                 d = min(pw, ph)
-                piece = piece.crop(x_center=pw/2, y_center=ph/2, width=d, height=d)
-                piece = piece.resize(newsize=(100, 100))
+                piece = vfx.crop(piece, x_center=pw/2, y_center=ph/2, width=d, height=d)
+                piece = vfx.resize(piece, newsize=(100, 100))
                 
                 with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as f_out:
                     out_path = f_out.name
