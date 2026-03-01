@@ -4,8 +4,13 @@ import re
 import time
 import threading
 import asyncio
+import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image, ImageDraw
+try:
+    from moviepy.editor import VideoFileClip
+except ImportError:
+    pass # Managed by Koyeb/Heroku on deploy
 from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton, BotCommand
 from telegram.error import Conflict
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
@@ -71,6 +76,62 @@ def slice_image(img_bytes: bytearray):
     print(f"[slice] {W}×{H} → {cols}×{rows} ({cols*rows} tiles)")
     return blobs, cols, rows
 
+def slice_gif(vid_bytes: bytearray):
+    """
+    Returns (blobs, cols, rows) as VP9 WebM video files 100x100.
+    """
+    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f_in:
+        f_in.write(vid_bytes)
+        in_path = f_in.name
+        
+    try:
+        clip = VideoFileClip(in_path, has_mask=True)
+        if clip.duration > 3.0:
+            clip = clip.subclip(0, 3.0)
+            
+        W, H = clip.size
+        cols, rows = compute_grid(W, H)
+        piece_w, piece_h = W // cols, H // rows
+        blobs = []
+        
+        for r in range(rows):
+            for c in range(cols):
+                left   = c * piece_w
+                top    = r * piece_h
+                right  = min((c + 1) * piece_w, W)
+                bottom = min((r + 1) * piece_h, H)
+                
+                piece = clip.crop(x1=left, y1=top, x2=right, y2=bottom)
+                pw, ph = piece.size
+                d = min(pw, ph)
+                piece = piece.crop(x_center=pw/2, y_center=ph/2, width=d, height=d)
+                piece = piece.resize(newsize=(100, 100))
+                
+                with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as f_out:
+                    out_path = f_out.name
+                    
+                piece.write_videofile(
+                    out_path,
+                    codec="libvpx-vp9",
+                    ffmpeg_params=["-pix_fmt", "yuva420p", "-auto-alt-ref", "0"],
+                    logger=None,
+                    audio=False
+                )
+                
+                buf = io.BytesIO()
+                with open(out_path, "rb") as bf:
+                    buf.write(bf.read())
+                buf.name = "sticker.webm"
+                buf.seek(0)
+                blobs.append(buf)
+                os.unlink(out_path)
+        clip.close()
+    finally:
+        os.unlink(in_path)
+        
+    print(f"[slice_gif] {W}×{H} → {cols}×{rows} ({cols*rows} video tiles)")
+    return blobs, cols, rows
+
 def make_preview(img_bytes: bytearray, cols: int, rows: int) -> io.BytesIO:
     """NOT USED — kept for reference only."""
     return io.BytesIO()
@@ -96,19 +157,34 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = await update.message.reply_text("\u23f3 Режу фотку\u2026")
+    msg = await update.message.reply_text("\u23f3 Обрабатываю файл\u2026")
     try:
-        # 1 \u2500\u2500 Download (supports both compressed photo and uncompressed document) \u2500\u2500
-        if update.message.document:
+        is_video = False
+        
+        if update.message.animation:
+            file = await context.bot.get_file(update.message.animation.file_id)
+            is_video = True
+        elif update.message.video:
+            file = await context.bot.get_file(update.message.video.file_id)
+            is_video = True
+        elif update.message.document:
             file = await context.bot.get_file(update.message.document.file_id)
+            if update.message.document.mime_type in ["video/mp4", "image/gif", "video/webm"]:
+                is_video = True
         else:
             photo = update.message.photo[-1]
             file  = await context.bot.get_file(photo.file_id)
+            
         img_bytes = await file.download_as_bytearray()
 
-        # 2 \u2500\u2500 Slice (thread) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
         loop = asyncio.get_event_loop()
-        sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_image, img_bytes)
+        if is_video:
+            sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_gif, img_bytes)
+            sticker_format = "video"
+        else:
+            sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_image, img_bytes)
+            sticker_format = "static"
+            
         total = cols * rows
 
         await msg.edit_text(f"\u23f3 Загружаю {total} emoji ({cols}\u00d7{rows})\u2026")
@@ -121,12 +197,12 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # 4 ── Create pack (first batch ≤ 50, then add one-by-one) ─────────────
         BATCH = 50
-        first = [InputSticker(sticker=b, emoji_list=["\u2b50"], format="static")
+        first = [InputSticker(sticker=b, emoji_list=["\u2b50"], format=sticker_format)
                  for b in sticker_blobs[:BATCH]]
         await context.bot.create_new_sticker_set(
             user_id=uid,
             name=pack_name,
-            title=f"Photo Grid @{BOT_USERNAME}",
+            title=f"Emoji Grid @{BOT_USERNAME}",
             stickers=first,
             sticker_type="custom_emoji",
         )
@@ -134,7 +210,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await context.bot.add_sticker_to_set(
                 user_id=uid,
                 name=pack_name,
-                sticker=InputSticker(sticker=blob, emoji_list=["\u2b50"], format="static"),
+                sticker=InputSticker(sticker=blob, emoji_list=["\u2b50"], format=sticker_format),
             )
             if (i + 1) % 10 == 0:
                 print(f"[pack] Uploaded {i+1}/{total}")
@@ -205,11 +281,9 @@ def main():
     
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
-    app.add_handler(MessageHandler(filters.PHOTO, process_photo))
-    app.add_handler(MessageHandler(
-        filters.Document.IMAGE,
-        process_photo,
-    ))
+    
+    # Register all possible media types that could be grids
+    app.add_handler(MessageHandler(filters.PHOTO | filters.ANIMATION | filters.Document.IMAGE | filters.Document.VIDEO | filters.VIDEO, process_photo))
 
     while True:
         try:
