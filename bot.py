@@ -6,7 +6,7 @@ import threading
 import asyncio
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image, ImageDraw
-from telegram import Update, InputSticker, MessageEntity, InputFile
+from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.error import Conflict
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 from telegram.request import HTTPXRequest
@@ -56,13 +56,14 @@ def slice_image(img_bytes: bytearray):
             bottom = min((r + 1) * piece_h, H)
             piece  = img.crop((left, top, right, bottom))
 
-            # 100×100 canvas; white fill so there's no alpha / animation flag
-            canvas = Image.new("RGB", (100, 100), (255, 255, 255))
-            piece.thumbnail((100, 100), Image.Resampling.LANCZOS)
-            canvas.paste(piece, ((100 - piece.width) // 2, (100 - piece.height) // 2))
+            # Transparent 100×100 canvas so tile edges blend naturally
+            canvas = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+            piece_rgba = piece.convert("RGBA")
+            piece_rgba.thumbnail((100, 100), Image.Resampling.LANCZOS)
+            canvas.paste(piece_rgba, ((100 - piece_rgba.width) // 2, (100 - piece_rgba.height) // 2))
 
             buf = io.BytesIO()
-            canvas.save(buf, format="WEBP", lossless=True)  # lossless = clearly static
+            canvas.save(buf, format="WEBP", lossless=True)
             buf.name = "sticker.webp"
             buf.seek(0)
             blobs.append(buf)
@@ -71,27 +72,8 @@ def slice_image(img_bytes: bytearray):
     return blobs, cols, rows
 
 def make_preview(img_bytes: bytearray, cols: int, rows: int) -> io.BytesIO:
-    """
-    Reassemble the grid with subtle dividing lines and return a JPEG BytesIO.
-    Sent as a photo so non-Premium users can still see the full reconstruction.
-    """
-    img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-    W, H = img.size
-    piece_w, piece_h = W // cols, H // rows
-
-    preview = img.crop((0, 0, cols * piece_w, rows * piece_h)).copy()
-    draw = ImageDraw.Draw(preview, "RGBA")
-    line = (220, 220, 220, 160)
-    for c in range(1, cols):
-        draw.line([(c * piece_w, 0), (c * piece_w, rows * piece_h)], fill=line, width=1)
-    for r in range(1, rows):
-        draw.line([(0, r * piece_h), (cols * piece_w, r * piece_h)], fill=line, width=1)
-
-    buf = io.BytesIO()
-    preview.save(buf, format="JPEG", quality=92)
-    buf.name = "preview.jpg"
-    buf.seek(0)
-    return buf
+    """NOT USED — kept for reference only."""
+    return io.BytesIO()
 
 # ── Bot handlers ───────────────────────────────────────────────────────────────
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -179,26 +161,14 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text += "\n"
                 offset += 1
 
-        # Use bot.send_message directly for clarity
+        pack_link = f"https://t.me/addemoji/{pack_name}"
+        keyboard   = InlineKeyboardMarkup([[InlineKeyboardButton("➕ Add emoji pack", url=pack_link)]])
+
         await context.bot.send_message(
             chat_id=update.effective_chat.id,
             text=text,
             entities=ents,
-            reply_to_message_id=update.message.message_id,
-        )
-
-        # 7 ── Send composite preview (works for everyone, even non-Premium) ──
-        await msg.edit_text("⏳ Generating preview image…")
-        preview_buf = await loop.run_in_executor(None, make_preview, img_bytes, cols, rows)
-        pack_link   = f"https://t.me/addemoji/{pack_name}"
-        await context.bot.send_photo(
-            chat_id=update.effective_chat.id,
-            photo=InputFile(preview_buf, filename="preview.jpg"),
-            caption=(
-                f"✅ {cols}×{rows} grid — {total} custom emoji\n"
-                f"📦 Add the emoji pack: {pack_link}\n"
-                f"_(Custom emoji grid above requires Telegram Premium to display)_"
-            ),
+            reply_markup=keyboard,
             reply_to_message_id=update.message.message_id,
         )
         await msg.delete()
