@@ -31,7 +31,7 @@ def run_dummy_server():
     HTTPServer(("0.0.0.0", port), DummyHandler).serve_forever()
 
 # ── Image helpers (CPU-bound – run in thread) ──────────────────────────────────
-def compute_grid(W, H, target=80, max_cols=10, max_total=120):
+def compute_grid(W, H, target=80, max_cols=10, max_total=100):
     """Return (cols, rows) that best preserve aspect ratio within Telegram limits."""
     for c in range(max_cols, 0, -1):
         r = max(1, round(c * H / W))
@@ -214,22 +214,28 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if (i + 1) % 10 == 0:
                 print(f"[pack] Uploaded {i+1}/{total}")
 
-        # 5 ── Wait for Telegram to assign custom_emoji_ids ───────────────────
+        # 5 ── Wait for Telegram to assign custom_emoji_ids and process all tiles ─
         stickers_list = None
-        for attempt in range(8):          # polls up to ~36s total (2+3+4+5+6+7+8+9)
+        for attempt in range(15):         # Polls up to ~110s total 
             await asyncio.sleep(2 + attempt)
             ss = await context.bot.get_sticker_set(pack_name)
             stickers_list = ss.stickers
-            ids = [s.custom_emoji_id for s in stickers_list]
-            animated = [s.is_animated for s in stickers_list]
-            print(f"[pack] attempt {attempt+1}: ids={ids[:3]} animated={animated[:3]}")
-            if all(cid is not None for cid in ids):
-                print("[pack] ✓ All custom_emoji_ids ready")
-                break
+            
+            # We must wait until Telegram actually registers ALL the stickers we added
+            if len(stickers_list) == total:
+                ids = [s.custom_emoji_id for s in stickers_list]
+                animated = [s.is_animated for s in stickers_list]
+                print(f"[pack] attempt {attempt+1}: {len(stickers_list)}/{total} items, ids={ids[:3]} animated={animated[:3]}")
+                
+                if all(cid is not None for cid in ids):
+                    print("[pack] ✓ All custom_emoji_ids ready")
+                    break
+            else:
+                print(f"[pack] attempt {attempt+1}: {len(stickers_list)}/{total} items processed... waiting")
         else:
             raise RuntimeError(
-                "Telegram did not assign custom_emoji_ids after multiple retries. "
-                "The pack may not have been created as 'custom_emoji' type."
+                f"Telegram did not process all {total} stickers (only got {len(stickers_list) if stickers_list else 0}) after multiple retries. "
+                "The server might be under heavy load."
             )
 
         pack_link = f"https://t.me/addemoji/{pack_name}"
