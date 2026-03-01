@@ -239,34 +239,17 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         print(f"[pack] sample custom_emoji_id: {stickers_list[0].custom_emoji_id!r}")
 
         # 6 ── Build & send emoji grid + button in ONE message ─────────────────
-        text_content = ""
-        entities = []
-        offset = 0
-
-        # Telegram counts offsets in UTF-16 code units.
-        # ⭐ (U+2B50) is in the BMP (Basic Multilingual Plane), so it's 1 UTF-16 unit.
-        # \n (U+000A) is also 1 UTF-16 unit.
+        html_text = ""
         for i in range(total):
-            text_content += "\u2b50"
-            entities.append(MessageEntity(
-                type=MessageEntity.CUSTOM_EMOJI,
-                offset=offset,
-                length=1,
-                custom_emoji_id=stickers_list[i].custom_emoji_id,
-                # Setting the custom_emoji_sticker_set_name forces Telegram clients
-                # to synchronize all animations that belong to this set.
-                custom_emoji_sticker_set_name=pack_name
-            ))
-            offset += 1
-            
+            cid = stickers_list[i].custom_emoji_id
+            html_text += f'<tg-emoji emoji-id="{cid}">\u2b50</tg-emoji>'
             if (i + 1) % cols == 0:
-                text_content += "\n"
-                offset += 1
+                html_text += "\n"
 
         await context.bot.send_message(
             chat_id=update.effective_chat.id,
-            text=text_content,
-            entities=entities,
+            text=html_text,
+            parse_mode="HTML",
             reply_markup=keyboard,
             reply_to_message_id=update.message.message_id,
         )
