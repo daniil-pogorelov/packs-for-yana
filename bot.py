@@ -85,7 +85,7 @@ def slice_gif(vid_bytes: bytearray):
     try:
         clip = VideoFileClip(in_path, has_mask=True)
         if clip.duration > 3.0:
-            clip = clip.subclip(0, 3.0)
+            clip = clip.subclipped(0, 3.0)
             
         W, H = clip.size
         cols, rows = compute_grid(W, H)
