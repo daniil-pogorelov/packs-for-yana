@@ -89,14 +89,14 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "1. Отправь мне любую фотку\n"
         "2. Я разрежу её на квадратики и создам emoji-пак\n"
         "3. Добавь emoji-пак\n"
-        "4. Сообщение автоматически отрендерится как emoji-пак!\n\n"
-        "_Подсказка: Отправь фотку как 'файл' чтобы сохранить прозрачность._"
+        "_Подсказка: Отправь фотку как 'файл' чтобы сохранить прозрачность._\n"
+        "\n"
         "Сделал @xqhefner для Яны",
         parse_mode="Markdown"
     )
 
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = await update.message.reply_text("\u23f3 Slicing your image\u2026")
+    msg = await update.message.reply_text("\u23f3 Режу фотку\u2026")
     try:
         # 1 \u2500\u2500 Download (supports both compressed photo and uncompressed document) \u2500\u2500
         if update.message.document:
@@ -111,7 +111,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_image, img_bytes)
         total = cols * rows
 
-        await msg.edit_text(f"\u23f3 Uploading {total} emoji tiles ({cols}\u00d7{rows})\u2026")
+        await msg.edit_text(f"\u23f3 Загружаю {total} emoji ({cols}\u00d7{rows})\u2026")
 
         # 3 ── Build unique pack name ──────────────────────────────────────────
         ts        = int(update.message.date.timestamp())
@@ -183,7 +183,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         print(f"[ERROR] {e}")
         if "msg" in locals():
-            await msg.edit_text(f"❌ Failed: {e}")
+            await msg.edit_text(f"❌ Все, доигрался! Ошибка: {e}")
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def post_init(application: Application):
