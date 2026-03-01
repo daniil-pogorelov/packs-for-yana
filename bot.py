@@ -7,7 +7,7 @@ import asyncio
 import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image, ImageDraw
-from moviepy.editor import VideoFileClip
+from moviepy import VideoFileClip
 from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton, BotCommand
 from telegram.error import Conflict
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
