@@ -107,7 +107,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 type=MessageEntity.CUSTOM_EMOJI,
                 offset=offset,
                 length=1,
-                custom_emoji_id=sticker_set.stickers[i].custom_emoji_id
+                custom_emoji_id=sticker_set.sticker_set.stickers[i].custom_emoji_id if hasattr(sticker_set, 'sticker_set') else sticker_set.stickers[i].custom_emoji_id
             ))
             offset += 1
             if (i + 1) % 10 == 0:
@@ -120,7 +120,8 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     except Exception as e:
         print(f"Error logic: {e}")
-        await msg.edit_text(f"❌ Failed: {str(e)}")
+        if 'msg' in locals():
+            await msg.edit_text(f"❌ Failed: {str(e)}")
 
 def main():
     if not BOT_TOKEN:
@@ -130,14 +131,15 @@ def main():
     # Start dummy server in background
     threading.Thread(target=run_dummy_server, daemon=True).start()
 
-    # Build App (drop_pending_updates=True fixes the 'Conflict' error)
-    app = Application.builder().token(BOT_TOKEN).drop_pending_updates(True).build()
+    # Build App
+    app = Application.builder().token(BOT_TOKEN).build()
     
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.PHOTO, process_photo))
     
     print("Bot is polling...")
-    app.run_polling()
+    # drop_pending_updates is an argument for run_polling, not the builder
+    app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
     main()
