@@ -66,8 +66,8 @@ def slice_image(img_bytes: bytearray):
             canvas.paste(piece, ((100 - piece.width) // 2, (100 - piece.height) // 2))
 
             out_io = io.BytesIO()
-            canvas.save(out_io, format="WEBP", quality=85)
-            out_io.name = "sticker.webp"
+            canvas.save(out_io, format="PNG")
+            out_io.name = "sticker.png"
             out_io.seek(0)
             blobs.append(out_io)
 
@@ -129,19 +129,23 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if (idx + 1) % 10 == 0:
                 print(f"[pack] Added sticker {idx+1}/{total}")
 
-        # 5. Small delay so Telegram fully indexes the new pack
-        await asyncio.sleep(2)
-
-        # 6. Fetch the sticker set to get custom_emoji_ids
-        sticker_set = await context.bot.get_sticker_set(pack_name)
-        stickers_list = sticker_set.stickers  # StickerSet.stickers is the direct attribute
-
-        # Log IDs for debugging
-        sample_ids = [s.custom_emoji_id for s in stickers_list[:3]]
-        print(f"[pack] Sample custom_emoji_ids: {sample_ids}")
-
-        if any(sid is None for sid in sample_ids):
-            print("[WARN] Some custom_emoji_ids are None — pack may not have processed yet")
+        # 5. Retry fetching the sticker set until Telegram populates custom_emoji_ids.
+        #    Telegram indexes them asynchronously, so they may be None right after creation.
+        stickers_list = None
+        for attempt in range(6):  # up to ~15s total
+            await asyncio.sleep(2 + attempt)
+            sticker_set = await context.bot.get_sticker_set(pack_name)
+            stickers_list = sticker_set.stickers
+            ids = [s.custom_emoji_id for s in stickers_list]
+            print(f"[pack] Attempt {attempt+1}: custom_emoji_ids sample = {ids[:3]}")
+            if all(cid is not None for cid in ids):
+                print("[pack] All custom_emoji_ids populated ✓")
+                break
+        else:
+            raise RuntimeError(
+                f"custom_emoji_ids still None after {attempt+1} attempts. "
+                "Pack may not have been created as custom_emoji type."
+            )
 
         # 7. Build reconstruction message
         # Telegram measures entity offsets in UTF-16 code units.
