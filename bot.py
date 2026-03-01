@@ -105,7 +105,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # 4 ── Create pack (first batch ≤ 50, then add one-by-one) ─────────────
         BATCH = 50
-        first = [InputSticker(sticker=b, emoji_list=["🖼"], format="static")
+        first = [InputSticker(sticker=b, emoji_list=["\u2b50"], format="static")
                  for b in sticker_blobs[:BATCH]]
         await context.bot.create_new_sticker_set(
             user_id=uid,
@@ -118,7 +118,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await context.bot.add_sticker_to_set(
                 user_id=uid,
                 name=pack_name,
-                sticker=InputSticker(sticker=blob, emoji_list=["🖼"], format="static"),
+                sticker=InputSticker(sticker=blob, emoji_list=["\u2b50"], format="static"),
             )
             if (i + 1) % 10 == 0:
                 print(f"[pack] Uploaded {i+1}/{total}")
@@ -164,7 +164,7 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         html_text = ""
         for i in range(total):
             cid = stickers_list[i].custom_emoji_id
-            html_text += f'<tg-emoji emoji-id="{cid}">�</tg-emoji>'
+            html_text += f'<tg-emoji emoji-id="{cid}">\u2b50</tg-emoji>'
             if (i + 1) % cols == 0:
                 html_text += "\n"
 
