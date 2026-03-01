@@ -49,9 +49,9 @@ def slice_image(img_bytes: bytearray) -> list:
             left, top = c * piece_w, r * piece_h
             right, bottom = (c + 1) * piece_w, (r + 1) * piece_h
             piece = img.crop((left, top, right, bottom))
-            canvas = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-            piece.thumbnail((512, 512), Image.Resampling.LANCZOS)
-            canvas.paste(piece, ((512 - piece.width) // 2, (512 - piece.height) // 2))
+            canvas = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+            piece.thumbnail((100, 100), Image.Resampling.LANCZOS)
+            canvas.paste(piece, ((100 - piece.width) // 2, (100 - piece.height) // 2))
             out_io = io.BytesIO()
             canvas.save(out_io, format="WEBP", quality=80)
             out_io.name = "sticker.webp"
