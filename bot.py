@@ -63,7 +63,7 @@ def slice_image(img_bytes: bytearray):
             tile   = piece.resize((100, 100), Image.Resampling.LANCZOS)
 
             buf = io.BytesIO()
-            tile.save(buf, format="WEBP", quality=85)
+            tile.save(buf, format="WEBP", lossless=True)
             buf.name = "sticker.webp"
             buf.seek(0)
             blobs.append(buf)
