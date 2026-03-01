@@ -43,14 +43,32 @@ def compute_grid(W, H, target=80, max_cols=10, max_total=100):
             return c, r
     return 1, 1
 
-def slice_image(img_bytes: bytearray, check_cancelled=None):
+def compute_exact_grid(W, H, n):
+    best_c, best_r = 1, n
+    best_diff = float('inf')
+    target_ratio = W / H
+    for c in range(1, n + 1):
+        if n % c == 0:
+            r = n // c
+            ratio = c / r
+            diff = abs(ratio - target_ratio)
+            if diff < best_diff:
+                best_diff = diff
+                best_c, best_r = c, r
+    return best_c, best_r
+
+def slice_image(img_bytes: bytearray, check_cancelled=None, target_tiles=None):
     """
     Returns (blobs, cols, rows) or None if cancelled.
     Each blob is a 100×100 WEBP BytesIO, center-cropped for full coverage.
     """
     img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
     W, H = img.size
-    cols, rows = compute_grid(W, H)
+    
+    if target_tiles:
+        cols, rows = compute_exact_grid(W, H, target_tiles)
+    else:
+        cols, rows = compute_grid(W, H)
     piece_w, piece_h = W // cols, H // rows
 
     blobs = []
@@ -80,7 +98,7 @@ def slice_image(img_bytes: bytearray, check_cancelled=None):
     print(f"[slice_image] {W}×{H} → {cols}×{rows} ({cols*rows} static tiles)")
     return blobs, cols, rows
 
-def slice_gif(vid_bytes: bytearray, check_cancelled=None):
+def slice_gif(vid_bytes: bytearray, check_cancelled=None, target_tiles=None):
     """
     Reads animated GIF/video, slices into max 3s VP9 WebM videos (Telegram format), maintaining transparency.
     Returns (blobs, cols, rows) or None if cancelled.
@@ -89,13 +107,18 @@ def slice_gif(vid_bytes: bytearray, check_cancelled=None):
         f_in.write(vid_bytes)
         in_path = f_in.name
         
+    blobs = []
     try:
         clip = VideoFileClip(in_path, has_mask=True)
         if clip.duration > 3.0:
             clip = clip.subclipped(0, 3.0)
             
         W, H = clip.size
-        cols, rows = compute_grid(W, H)
+        
+        if target_tiles:
+            cols, rows = compute_exact_grid(W, H, target_tiles)
+        else:
+            cols, rows = compute_grid(W, H)
         piece_w, piece_h = W // cols, H // rows
         blobs = []
         
@@ -166,6 +189,32 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="Markdown"
     )
 
+async def resize_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "🔢 Сколько частей (эмодзи) ты хочешь получить?\n"
+        "Напиши число от 1 до 100 (оно должно делиться на 2 или 3, например: 6, 12, 15)."
+    )
+    context.user_data["awaiting_resize"] = True
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if context.user_data.get("awaiting_resize"):
+        text = update.message.text.strip()
+        try:
+            num = int(text)
+            if num <= 0 or num > 100:
+                await update.message.reply_text("❌ Число должно быть от 1 до 100. Попробуй еще раз:")
+                return
+            if num % 2 != 0 and num % 3 != 0:
+                await update.message.reply_text("❌ Число должно делиться на 2 или на 3 (простые числа вроде 7 или 13 нельзя). Попробуй еще раз:")
+                return
+            context.user_data["target_tiles"] = num
+            context.user_data["awaiting_resize"] = False
+            await update.message.reply_text(f"✅ Отлично! Я буду резать картинки ровно на {num} частей.\nОтправь мне фото или видео!")
+        except ValueError:
+            await update.message.reply_text("🤔 Пожалуйста, отправь просто число (например: 12).")
+    else:
+        await update.message.reply_text("Отправь мне фото/видео или используй команду /resize для настройки сетки.")
+
 async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg_id = update.message.message_id
     
@@ -199,6 +248,7 @@ async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
             file  = await context.bot.get_file(photo.file_id)
             
         img_bytes = await file.download_as_bytearray()
+        target_tiles = context.user_data.get("target_tiles")
 
         # Helper to allow the ThreadPoolExecutor to check for cancellations
         def is_cancelled():
@@ -206,10 +256,10 @@ async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         loop = asyncio.get_event_loop()
         if is_video:
-            result = await loop.run_in_executor(None, slice_gif, img_bytes, is_cancelled)
+            result = await loop.run_in_executor(None, slice_gif, img_bytes, is_cancelled, target_tiles)
             sticker_format = "video"
         else:
-            result = await loop.run_in_executor(None, slice_image, img_bytes, is_cancelled)
+            result = await loop.run_in_executor(None, slice_image, img_bytes, is_cancelled, target_tiles)
             sticker_format = "static"
             
         if result is None:
@@ -357,7 +407,8 @@ async def post_init(application: Application):
     """Sets the bot menu commands on startup."""
     await application.bot.set_my_commands([
         BotCommand("start", "Стартуем!"),
-        BotCommand("help", "Информация и помощь")
+        BotCommand("help", "Информация и помощь"),
+        BotCommand("resize", "Задать точное количество частей")
     ])
     # Start the background task queue worker
     application.create_task(process_queue())
@@ -377,10 +428,12 @@ def main():
     
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("resize", resize_command))
     app.add_handler(CallbackQueryHandler(cancel_callback, pattern=r"^cancel_\d+$"))
     
     # Register all possible media types that could be grids
     app.add_handler(MessageHandler(filters.PHOTO | filters.ANIMATION | filters.Document.IMAGE | filters.Document.VIDEO | filters.VIDEO, process_photo))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
 
     while True:
         try:
