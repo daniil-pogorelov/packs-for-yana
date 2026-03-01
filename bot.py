@@ -10,8 +10,12 @@ from PIL import Image, ImageDraw
 from moviepy import VideoFileClip
 from moviepy.video.fx import Crop, Resize
 from telegram import Update, InputSticker, MessageEntity, InputFile, InlineKeyboardMarkup, InlineKeyboardButton, BotCommand
-from telegram.error import Conflict
-from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+from telegram.error import Conflict, RetryAfter, Forbidden
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
+
+# Global strict serial queue to prevent Telegram Flood Control limits
+processing_queue = asyncio.Queue()
+active_tasks = {}  # Map message_id to status: "QUEUED", "RUNNING", "CANCELLED"
 from telegram.request import HTTPXRequest
 
 BOT_TOKEN    = os.environ.get("BOT_TOKEN")
@@ -39,10 +43,10 @@ def compute_grid(W, H, target=80, max_cols=10, max_total=100):
             return c, r
     return 1, 1
 
-def slice_image(img_bytes: bytearray):
+def slice_image(img_bytes: bytearray, check_cancelled=None):
     """
-    Returns (blobs, cols, rows).
-    Each blob is a 100×100 WEBP BytesIO, center-cropped for full coverage (no letterbox).
+    Returns (blobs, cols, rows) or None if cancelled.
+    Each blob is a 100×100 WEBP BytesIO, center-cropped for full coverage.
     """
     img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
     W, H = img.size
@@ -52,6 +56,8 @@ def slice_image(img_bytes: bytearray):
     blobs = []
     for r in range(rows):
         for c in range(cols):
+            if check_cancelled and check_cancelled(): return None
+            
             left   = c * piece_w
             top    = r * piece_h
             right  = min((c + 1) * piece_w, W)
@@ -71,12 +77,13 @@ def slice_image(img_bytes: bytearray):
             buf.seek(0)
             blobs.append(buf)
 
-    print(f"[slice] {W}×{H} → {cols}×{rows} ({cols*rows} tiles)")
+    print(f"[slice_image] {W}×{H} → {cols}×{rows} ({cols*rows} static tiles)")
     return blobs, cols, rows
 
-def slice_gif(vid_bytes: bytearray):
+def slice_gif(vid_bytes: bytearray, check_cancelled=None):
     """
-    Returns (blobs, cols, rows) as VP9 WebM video files 100x100.
+    Reads animated GIF/video, slices into max 3s VP9 WebM videos (Telegram format), maintaining transparency.
+    Returns (blobs, cols, rows) or None if cancelled.
     """
     with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f_in:
         f_in.write(vid_bytes)
@@ -94,6 +101,10 @@ def slice_gif(vid_bytes: bytearray):
         
         for r in range(rows):
             for c in range(cols):
+                if check_cancelled and check_cancelled(): 
+                    clip.close()
+                    return None
+                    
                 left   = c * piece_w
                 top    = r * piece_h
                 right  = min((c + 1) * piece_w, W)
@@ -155,8 +166,21 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="Markdown"
     )
 
-async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = await update.message.reply_text("\u23f3 Обрабатываю файл\u2026")
+async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg_id = update.message.message_id
+    
+    # Pre-flight check: Did the user cancel or block us while waiting?
+    if active_tasks.get(msg_id) == "CANCELLED":
+        return
+    try:
+        await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+    except Forbidden:
+        print(f"[{msg_id}] User blocked the bot before processing started. Aborting.")
+        active_tasks[msg_id] = "CANCELLED"
+        return
+        
+    active_tasks[msg_id] = "RUNNING"
+    msg = await update.message.reply_text("\u23f3 Начинаю обработку файла\u2026")
     try:
         is_video = False
         
@@ -176,14 +200,23 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
         img_bytes = await file.download_as_bytearray()
 
+        # Helper to allow the ThreadPoolExecutor to check for cancellations
+        def is_cancelled():
+            return active_tasks.get(msg_id) == "CANCELLED"
+
         loop = asyncio.get_event_loop()
         if is_video:
-            sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_gif, img_bytes)
+            result = await loop.run_in_executor(None, slice_gif, img_bytes, is_cancelled)
             sticker_format = "video"
         else:
-            sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_image, img_bytes)
+            result = await loop.run_in_executor(None, slice_image, img_bytes, is_cancelled)
             sticker_format = "static"
             
+        if result is None:
+            await msg.edit_text("❌ Задача была отменена.")
+            return
+            
+        sticker_blobs, cols, rows = result
         total = cols * rows
 
         await msg.edit_text(f"\u23f3 Загружаю {total} emoji ({cols}\u00d7{rows})\u2026")
@@ -198,21 +231,27 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         BATCH = 50
         first = [InputSticker(sticker=b, emoji_list=["\u2b50"], format=sticker_format)
                  for b in sticker_blobs[:BATCH]]
-        await context.bot.create_new_sticker_set(
-            user_id=uid,
-            name=pack_name,
-            title=f"Emoji Grid @{BOT_USERNAME}",
-            stickers=first,
-            sticker_type="custom_emoji",
-        )
-        for i, blob in enumerate(sticker_blobs[BATCH:], start=BATCH):
-            await context.bot.add_sticker_to_set(
+                 
+        try:
+            await context.bot.create_new_sticker_set(
                 user_id=uid,
                 name=pack_name,
-                sticker=InputSticker(sticker=blob, emoji_list=["\u2b50"], format=sticker_format),
+                title=f"Emoji Grid @{BOT_USERNAME}",
+                stickers=first,
+                sticker_type="custom_emoji",
             )
-            if (i + 1) % 10 == 0:
-                print(f"[pack] Uploaded {i+1}/{total}")
+            for i, blob in enumerate(sticker_blobs[BATCH:], start=BATCH):
+                await context.bot.add_sticker_to_set(
+                    user_id=uid,
+                    name=pack_name,
+                    sticker=InputSticker(sticker=blob, emoji_list=["\u2b50"], format=sticker_format),
+                )
+                await asyncio.sleep(0.1)  # Space out requests to avoid Flood Control
+                if (i + 1) % 10 == 0:
+                    print(f"[pack] Uploaded {i+1}/{total}")
+        except RetryAfter as e:
+            await msg.edit_text(f"❗ Telegram заблокировал действия бота из-за 너무 частых запросов.\nПожалуйста, подождите {e.retry_after} секунд перед созданием нового пака.")
+            raise e
 
         # 5 ── Wait for Telegram to assign custom_emoji_ids and process all tiles ─
         stickers_list = None
@@ -262,11 +301,56 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_to_message_id=update.message.message_id,
         )
         await msg.delete()
-
+        
     except Exception as e:
-        print(f"[ERROR] {e}")
-        if "msg" in locals():
-            await msg.edit_text(f"❌ Все, доигрался! Ошибка: {e}")
+        if active_tasks.get(msg_id) != "CANCELLED":
+            print(f"Error processing {msg_id}: {e}")
+            await msg.edit_text(f"\u274c Все, доигрался! Ошибка: {e}")
+    finally:
+        active_tasks.pop(msg_id, None)
+
+async def cancel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    # "cancel_<msg_id>"
+    data = query.data.split("_")
+    if len(data) == 2:
+        msg_id = int(data[1])
+        if active_tasks.get(msg_id) == "QUEUED":
+            active_tasks[msg_id] = "CANCELLED"
+            await query.edit_message_text("❌ Задача удалена из очереди.")
+        elif active_tasks.get(msg_id) == "RUNNING":
+            active_tasks[msg_id] = "CANCELLED"
+            await query.edit_message_text("⏳ Отменяю обработку... Это может занять пару секунд.")
+        else:
+            await query.edit_message_text("Задача уже завершена или отменена.")
+
+async def process_queue():
+    """Background worker that strictly processes one image at a time to prevent API bans."""
+    while True:
+        update, context = await processing_queue.get()
+        try:
+            await handle_photo_task(update, context)
+        except Exception as e:
+            print(f"Queue worker error: {e}")
+        finally:
+            processing_queue.task_done()
+
+async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Adds the incoming photo/document to the processing queue."""
+    msg_id = update.message.message_id
+    qsize = processing_queue.qsize()
+    
+    active_tasks[msg_id] = "QUEUED"
+    keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("❌ Отмена", callback_data=f"cancel_{msg_id}")]])
+    
+    if qsize == 0:
+        await update.message.reply_text("✅ Файл добавлен в очередь. Начинаю обработку...", reply_markup=keyboard)
+    else:
+        await update.message.reply_text(f"⏳ Файл в очереди. Перед вами {qsize} задач(и).", reply_markup=keyboard)
+        
+    await processing_queue.put((update, context))
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def post_init(application: Application):
@@ -275,6 +359,8 @@ async def post_init(application: Application):
         BotCommand("start", "Стартуем!"),
         BotCommand("help", "Информация и помощь")
     ])
+    # Start the background task queue worker
+    application.create_task(process_queue())
 
 def main():
     if not BOT_TOKEN:
@@ -286,8 +372,12 @@ def main():
     request = HTTPXRequest(read_timeout=180, write_timeout=180, connect_timeout=30)
     app = Application.builder().token(BOT_TOKEN).request(request).post_init(post_init).build()
     
+    # Start the background task queue worker
+    asyncio.get_event_loop().create_task(process_queue())
+    
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CallbackQueryHandler(cancel_callback, pattern=r"^cancel_\d+$"))
     
     # Register all possible media types that could be grids
     app.add_handler(MessageHandler(filters.PHOTO | filters.ANIMATION | filters.Document.IMAGE | filters.Document.VIDEO | filters.VIDEO, process_photo))
