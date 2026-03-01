@@ -33,11 +33,11 @@ def run_dummy_server():
 # ── Image helpers (CPU-bound – run in thread) ──────────────────────────────────
 def compute_grid(W, H, target=80, max_cols=10, max_total=120):
     """Return (cols, rows) that best preserve aspect ratio within Telegram limits."""
-    cols = max_cols
-    rows = max(1, round(cols * H / W))
-    if cols * rows > max_total:
-        rows = max_total // cols
-    return cols, rows
+    for c in range(max_cols, 0, -1):
+        r = max(1, round(c * H / W))
+        if c * r <= max_total:
+            return c, r
+    return 1, 1
 
 def slice_image(img_bytes: bytearray):
     """
