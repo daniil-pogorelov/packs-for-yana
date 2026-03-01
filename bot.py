@@ -83,19 +83,22 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = await update.message.reply_text("⏳ Slicing your image…")
+    msg = await update.message.reply_text("\u23f3 Slicing your image\u2026")
     try:
-        # 1 ── Download ────────────────────────────────────────────────────────
-        photo     = update.message.photo[-1]
-        file      = await context.bot.get_file(photo.file_id)
+        # 1 \u2500\u2500 Download (supports both compressed photo and uncompressed document) \u2500\u2500
+        if update.message.document:
+            file = await context.bot.get_file(update.message.document.file_id)
+        else:
+            photo = update.message.photo[-1]
+            file  = await context.bot.get_file(photo.file_id)
         img_bytes = await file.download_as_bytearray()
 
-        # 2 ── Slice (thread) ──────────────────────────────────────────────────
+        # 2 \u2500\u2500 Slice (thread) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
         loop = asyncio.get_event_loop()
         sticker_blobs, cols, rows = await loop.run_in_executor(None, slice_image, img_bytes)
         total = cols * rows
 
-        await msg.edit_text(f"⏳ Uploading {total} emoji tiles ({cols}×{rows})…")
+        await msg.edit_text(f"\u23f3 Uploading {total} emoji tiles ({cols}\u00d7{rows})\u2026")
 
         # 3 ── Build unique pack name ──────────────────────────────────────────
         ts        = int(update.message.date.timestamp())
@@ -142,25 +145,12 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
 
         pack_link = f"https://t.me/addemoji/{pack_name}"
-        keyboard   = InlineKeyboardMarkup([[InlineKeyboardButton("➕ Добавить emoji-пак", url=pack_link)]])
+        keyboard  = InlineKeyboardMarkup([[InlineKeyboardButton("\u2795 \u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c emoji-\u043f\u0430\u043a", url=pack_link)]])
 
         # Log a sample ID so you can verify in Heroku logs
         print(f"[pack] sample custom_emoji_id: {stickers_list[0].custom_emoji_id!r}")
 
-        # 6a ── Send "Add pack first" instruction ─────────────────────────────
-        await context.bot.send_message(
-            chat_id=update.effective_chat.id,
-            text=(
-                f"✅ Готово! Пак создан: {cols}×{rows} ({total} эмодзи)\n\n"
-                "👆 <b>Добавь пак</b> — и фото появится в сообщении ниже 👇"
-            ),
-            parse_mode="HTML",
-            reply_markup=keyboard,
-            reply_to_message_id=update.message.message_id,
-        )
-
-        # 6b ── Send emoji grid reconstruction ────────────────────────────────
-        # <tg-emoji emoji-id="ID"> renders as the tile once the user has the pack added.
+        # 6 ── Build & send emoji grid + button in ONE message ─────────────────
         html_text = ""
         for i in range(total):
             cid = stickers_list[i].custom_emoji_id
@@ -172,6 +162,8 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             chat_id=update.effective_chat.id,
             text=html_text,
             parse_mode="HTML",
+            reply_markup=keyboard,
+            reply_to_message_id=update.message.message_id,
         )
         await msg.delete()
 
@@ -192,6 +184,10 @@ def main():
     app = Application.builder().token(BOT_TOKEN).request(request).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.PHOTO, process_photo))
+    app.add_handler(MessageHandler(
+        filters.Document.IMAGE,
+        process_photo,
+    ))
 
     while True:
         try:
