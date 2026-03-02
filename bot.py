@@ -192,7 +192,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def resize_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "🔢 Сколько частей (эмодзи) ты хочешь получить?\n"
-        "Напиши число от 1 до 100 (оно должно делиться на 2 или 3, например: 6, 12, 15)."
+        "Напиши число от 1 до 100 (оно должно делиться на 2 или 3, например: 6, 12, 15).\n"
+        "Отправь 0, чтобы вернуть **автоматический размер**."
     )
     context.user_data["awaiting_resize"] = True
 
@@ -201,17 +202,22 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = update.message.text.strip()
         try:
             num = int(text)
-            if num <= 0 or num > 100:
-                await update.message.reply_text("❌ Число должно быть от 1 до 100. Попробуй еще раз:")
+            if num == 0:
+                context.user_data.pop("target_tiles", None)
+                context.user_data["awaiting_resize"] = False
+                await update.message.reply_text("✅ Включен автоматический размер сетки (динамический расчет)!")
+                return
+            if num < 0 or num > 100:
+                await update.message.reply_text("❌ Число должно быть от 1 до 100 (или 0 для авто). Попробуй еще раз:")
                 return
             if num % 2 != 0 and num % 3 != 0:
                 await update.message.reply_text("❌ Число должно делиться на 2 или на 3 (простые числа вроде 7 или 13 нельзя). Попробуй еще раз:")
                 return
             context.user_data["target_tiles"] = num
             context.user_data["awaiting_resize"] = False
-            await update.message.reply_text(f"✅ Отлично! Я буду резать картинки ровно на {num} частей.\nОтправь мне фото или видео!")
+            await update.message.reply_text(f"✅ Отлично! Следующая картинка будет разрезана ровно на {num} частей.\nОтправь мне фото или видео!")
         except ValueError:
-            await update.message.reply_text("🤔 Пожалуйста, отправь просто число (например: 12).")
+            await update.message.reply_text("🤔 Пожалуйста, отправь просто число (например: 12) или 0.")
     else:
         await update.message.reply_text("Отправь мне фото/видео или используй команду /resize для настройки сетки.")
 
@@ -248,7 +254,9 @@ async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
             file  = await context.bot.get_file(photo.file_id)
             
         img_bytes = await file.download_as_bytearray()
-        target_tiles = context.user_data.get("target_tiles")
+        
+        # Pop the resize preference so it is only used once, then returns to dynamic size
+        target_tiles = context.user_data.pop("target_tiles", None)
 
         # Helper to allow the ThreadPoolExecutor to check for cancellations
         def is_cancelled():
