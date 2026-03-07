@@ -164,6 +164,20 @@ def get_stats():
     c.execute("SELECT COUNT(*) FROM users WHERE usage_count > 3")
     constant_users = c.fetchone()[0]
 
+    # Media type ratio
+    c.execute("SELECT media_type, COUNT(*) FROM logs GROUP BY media_type")
+    media_counts = {}
+    for r in c.fetchall():
+        if r[0]: 
+            media_counts[r[0]] = r[1]
+            
+    # Average processing times
+    c.execute("SELECT media_type, AVG(processing_time) FROM logs WHERE processing_time IS NOT NULL GROUP BY media_type")
+    avg_times = {}
+    for r in c.fetchall():
+        if r[0]:
+            avg_times[r[0]] = round(r[1], 2)
+
     conn.close()
     
     return {
@@ -171,7 +185,9 @@ def get_stats():
         "total_users": total_users,
         "popular_grids": popular_grids,
         "active_users_7d": active_users_7d,
-        "constant_users": constant_users
+        "constant_users": constant_users,
+        "media_breakdown": media_counts,
+        "avg_processing_times": avg_times
     }
 
 def get_recent_logs(limit=20):
