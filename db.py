@@ -73,29 +73,6 @@ def init_db():
             )
         ''')
 
-    c.execute('''
-        CREATE TABLE IF NOT EXISTS users (
-            user_id INTEGER PRIMARY KEY,
-            username TEXT,
-            first_name TEXT,
-            last_seen TIMESTAMP,
-            usage_count INTEGER DEFAULT 0
-        )
-    ''')
-    # Logs table
-    c.execute('''
-        CREATE TABLE IF NOT EXISTS logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            timestamp TIMESTAMP,
-            grid_cols INTEGER,
-            grid_rows INTEGER,
-            total_tiles INTEGER,
-            media_type TEXT,
-            processing_time REAL,
-            FOREIGN KEY (user_id) REFERENCES users (user_id)
-        )
-    ''')
     conn.commit()
     conn.close()
 
