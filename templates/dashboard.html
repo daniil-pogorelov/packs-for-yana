@@ -58,7 +58,7 @@
       </header>
 
       <!-- Top Metrics Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
         <div class="glass-panel p-6 flex flex-col">
           <div class="flex items-center text-slate-400 mb-2 font-semibold">
             <i data-lucide="image" class="w-5 h-5 mr-2 text-indigo-400"></i>
@@ -100,6 +100,39 @@
           <div class="text-4xl font-bold text-white mt-1" id="m-constant-users">
             --
           </div>
+        </div>
+
+        <div class="glass-panel p-6 flex flex-col">
+          <div class="flex items-center text-slate-400 mb-2 text-sm font-semibold">
+            <i data-lucide="clock" class="w-4 h-4 mr-1 text-emerald-400"></i> Avg Processing
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-1">
+            <div>
+              <div class="text-xs text-slate-500 uppercase tracking-wider">Photo</div>
+              <div class="text-2xl font-bold text-white" id="m-avg-static">--</div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-500 uppercase tracking-wider">Video</div>
+              <div class="text-2xl font-bold text-white" id="m-avg-video">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-panel p-6 flex flex-col">
+          <div class="flex items-center text-slate-400 mb-2 text-sm font-semibold">
+            <i data-lucide="layers" class="w-4 h-4 mr-1 text-purple-400"></i> Media Types
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-1 hidden" id="media-stats-container">
+            <div>
+              <div class="text-xs text-slate-500 uppercase tracking-wider">Photo</div>
+              <div class="text-2xl font-bold text-emerald-400" id="m-type-static">--</div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-500 uppercase tracking-wider">Video</div>
+              <div class="text-2xl font-bold text-blue-400" id="m-type-video">--</div>
+            </div>
+          </div>
+          <div class="text-2xl font-bold text-slate-500 mt-1" id="media-stats-empty">--</div>
         </div>
       </div>
 
@@ -191,6 +224,20 @@
           document.getElementById("m-constant-users").textContent =
             data.constant_users;
 
+          // Process new average times
+          if (data.avg_processing_times) {
+            document.getElementById("m-avg-static").textContent = data.avg_processing_times.static ? data.avg_processing_times.static.toFixed(1) + 's' : '--';
+            document.getElementById("m-avg-video").textContent = data.avg_processing_times.video ? data.avg_processing_times.video.toFixed(1) + 's' : '--';
+          }
+
+          // Process new media counts
+          if (data.media_breakdown && Object.keys(data.media_breakdown).length > 0) {
+            document.getElementById("media-stats-empty").classList.add("hidden");
+            document.getElementById("media-stats-container").classList.remove("hidden");
+            document.getElementById("m-type-static").textContent = data.media_breakdown.static || 0;
+            document.getElementById("m-type-video").textContent = data.media_breakdown.video || 0;
+          }
+
           renderGridsChart(data.popular_grids);
         } catch (err) {
           console.error("Error fetching stats:", err);
@@ -226,15 +273,26 @@
             tr.className =
               "hover:bg-slate-800/40 transition-colors group cursor-default";
 
-            const date = new Date(log.timestamp + "Z");
-            const timeStr = date.toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            });
-            const dateStr = date.toLocaleDateString([], {
-              month: "short",
-              day: "numeric",
-            });
+            // Fix Invalid Date format by appending Z only if it isn't fully ISO-8601 formatted with timezone
+            let rawTime = log.timestamp;
+            if (!rawTime.endsWith('Z') && !rawTime.includes('+')) {
+              rawTime += 'Z';
+            }
+            
+            const date = new Date(rawTime);
+            let timeStr = "--:--";
+            let dateStr = "Unknown";
+            
+            if (!isNaN(date.getTime())) {
+                timeStr = date.toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+                dateStr = date.toLocaleDateString([], {
+                  month: "short",
+                  day: "numeric",
+                });
+            }
 
             let mediaIcon =
               log.media_type === "video"
