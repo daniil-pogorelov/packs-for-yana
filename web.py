@@ -29,6 +29,11 @@ def requires_auth(f):
         return f(*args, **kwargs)
     return decorated
 
+@app.route("/health")
+def health_check():
+    """Unauthenticated endpoint for uptime services (like cron-job.org) to ping."""
+    return "OK", 200
+
 @app.route("/")
 @requires_auth
 def index():
