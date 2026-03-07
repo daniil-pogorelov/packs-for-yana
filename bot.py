@@ -5,6 +5,7 @@ import time
 import threading
 import asyncio
 import tempfile
+import db
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image, ImageDraw
 from moviepy import VideoFileClip
@@ -21,18 +22,12 @@ from telegram.request import HTTPXRequest
 BOT_TOKEN    = os.environ.get("BOT_TOKEN")
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "").lstrip("@")
 
-# ── Health-check server ────────────────────────────────────────────────────────
-class DummyHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-type", "text/html")
-        self.end_headers()
-        self.wfile.write(b"Bot is alive!")
-    def log_message(self, *a): return
-
-def run_dummy_server():
+# ── Web API server ────────────────────────────────────────────────────────
+def run_web_server():
+    from web import app
     port = int(os.environ.get("PORT", 8000))
-    HTTPServer(("0.0.0.0", port), DummyHandler).serve_forever()
+    # Running with threaded=True to support concurrent clients
+    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)
 
 # ── Image helpers (CPU-bound – run in thread) ──────────────────────────────────
 def compute_grid(W, H, target=80, max_cols=10, max_total=100):
@@ -170,7 +165,13 @@ def make_preview(img_bytes: bytearray, cols: int, rows: int) -> io.BytesIO:
     return io.BytesIO()
 
 # ── Bot handlers ───────────────────────────────────────────────────────────────
+async def _log_user(update: Update):
+    user = update.effective_user
+    if user:
+        db.log_user_activity(user.id, user.username, user.first_name)
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _log_user(update)
     await update.message.reply_text(
         "👋 Скинь мне фотку для конвертации в emoji-пак!\n"
         "После конвертации ты получишь emoji-изображение и кнопку для добавления emoji-пака.\n\n"
@@ -178,6 +179,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _log_user(update)
     await update.message.reply_text(
         "🛠 **Как использовать бота:**\n"
         "1. Отправь мне любую фотку\n"
@@ -190,6 +192,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def resize_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _log_user(update)
     await update.message.reply_text(
         "🔢 Сколько частей (эмодзи) ты хочешь получить?\n"
         "Напиши число от 1 до 100 (оно должно делиться на 2 или 3, например: 6, 12, 15).\n"
@@ -198,6 +201,7 @@ async def resize_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["awaiting_resize"] = True
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _log_user(update)
     if context.user_data.get("awaiting_resize"):
         text = update.message.text.strip()
         try:
@@ -222,6 +226,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Отправь мне фото/видео или используй команду /resize для настройки сетки.")
 
 async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    start_time = time.time()
     msg_id = update.message.message_id
     
     # Pre-flight check: Did the user cancel or block us while waiting?
@@ -360,6 +365,12 @@ async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         await msg.delete()
         
+        processing_time = time.time() - start_time
+        user = update.effective_user
+        if user:
+            # log processing successful
+            db.log_processing(user.id, cols, rows, sticker_format, processing_time)
+        
     except Exception as e:
         if active_tasks.get(msg_id) != "CANCELLED":
             print(f"Error processing {msg_id}: {e}")
@@ -368,6 +379,7 @@ async def handle_photo_task(update: Update, context: ContextTypes.DEFAULT_TYPE):
         active_tasks.pop(msg_id, None)
 
 async def cancel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _log_user(update)
     query = update.callback_query
     await query.answer()
     
@@ -397,6 +409,7 @@ async def process_queue():
 
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Adds the incoming photo/document to the processing queue."""
+    await _log_user(update)
     msg_id = update.message.message_id
     qsize = processing_queue.qsize()
     
@@ -426,7 +439,7 @@ def main():
         print("Missing BOT_TOKEN")
         return
 
-    threading.Thread(target=run_dummy_server, daemon=True).start()
+    threading.Thread(target=run_web_server, daemon=True).start()
 
     request = HTTPXRequest(read_timeout=180, write_timeout=180, connect_timeout=30)
     app = Application.builder().token(BOT_TOKEN).request(request).post_init(post_init).build()
