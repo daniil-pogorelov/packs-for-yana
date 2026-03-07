@@ -25,9 +25,10 @@ BOT_USERNAME = os.environ.get("BOT_USERNAME", "").lstrip("@")
 # ── Web API server ────────────────────────────────────────────────────────
 def run_web_server():
     from web import app
+    import waitress
     port = int(os.environ.get("PORT", 8000))
-    # Running with threaded=True to support concurrent clients
-    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)
+    # Running with Waitress as a production WSGI server
+    waitress.serve(app, host="0.0.0.0", port=port, threads=8)
 
 # ── Image helpers (CPU-bound – run in thread) ──────────────────────────────────
 def compute_grid(W, H, target=80, max_cols=10, max_total=100):
