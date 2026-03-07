@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bot Analytics Dashboard</title>
+    <!-- Tailwind CSS (CDN for quick setup) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+      body {
+        background-color: #0f172a;
+        color: #f8fafc;
+        font-family: "Inter", system-ui, sans-serif;
+      }
+      .glass-panel {
+        background: rgba(30, 41, 59, 0.7);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 1rem;
+        box-shadow:
+          0 4px 6px -1px rgba(0, 0, 0, 0.1),
+          0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+      }
+      .glass-panel:hover {
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.2),
+          0 4px 6px -2px rgba(0, 0, 0, 0.1);
+      }
+    </style>
+  </head>
+  <body class="min-h-screen p-4 sm:p-8">
+    <div class="max-w-7xl mx-auto space-y-6">
+      <!-- Header -->
+      <header class="flex justify-between items-center glass-panel p-6">
+        <div>
+          <h1
+            class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400"
+          >
+            Bot Analytics Dashboard
+          </h1>
+          <p class="text-slate-400 mt-1">
+            Real-time statistics and usage tracking
+          </p>
+        </div>
+        <div class="hidden sm:block">
+          <i
+            data-lucide="activity"
+            class="text-emerald-400 w-10 h-10 animate-pulse"
+          ></i>
+        </div>
+      </header>
+
+      <!-- Top Metrics Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="glass-panel p-6 flex flex-col">
+          <div class="flex items-center text-slate-400 mb-2 font-semibold">
+            <i data-lucide="image" class="w-5 h-5 mr-2 text-indigo-400"></i>
+            Images Processed
+          </div>
+          <div class="text-4xl font-bold text-white mt-1" id="m-total-images">
+            --
+          </div>
+        </div>
+
+        <div class="glass-panel p-6 flex flex-col">
+          <div class="flex items-center text-slate-400 mb-2 font-semibold">
+            <i data-lucide="users" class="w-5 h-5 mr-2 text-blue-400"></i> Total
+            Users
+          </div>
+          <div class="text-4xl font-bold text-white mt-1" id="m-total-users">
+            --
+          </div>
+        </div>
+
+        <div class="glass-panel p-6 flex flex-col">
+          <div class="flex items-center text-slate-400 mb-2 font-semibold">
+            <i
+              data-lucide="user-check"
+              class="w-5 h-5 mr-2 text-emerald-400"
+            ></i>
+            Active (7 Days)
+          </div>
+          <div class="text-4xl font-bold text-white mt-1" id="m-active-7d">
+            --
+          </div>
+        </div>
+
+        <div class="glass-panel p-6 flex flex-col">
+          <div class="flex items-center text-slate-400 mb-2 font-semibold">
+            <i data-lucide="repeat" class="w-5 h-5 mr-2 text-amber-400"></i>
+            Power Users (>3 Uses)
+          </div>
+          <div class="text-4xl font-bold text-white mt-1" id="m-constant-users">
+            --
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="glass-panel p-6 lg:col-span-2">
+          <h2 class="text-xl font-semibold mb-4 flex items-center">
+            <i data-lucide="trending-up" class="w-5 h-5 mr-2 text-blue-400"></i>
+            Usage Over Time (30 Days)
+          </h2>
+          <div class="relative h-72">
+            <canvas id="timelineChart"></canvas>
+          </div>
+        </div>
+        <div class="glass-panel p-6">
+          <h2 class="text-xl font-semibold mb-4 flex items-center">
+            <i data-lucide="pie-chart" class="w-5 h-5 mr-2 text-purple-400"></i>
+            Popular Grids
+          </h2>
+          <div class="relative h-72">
+            <canvas id="gridsChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Logs Table -->
+      <div class="glass-panel overflow-hidden">
+        <div class="p-6 border-b border-slate-700/50 bg-slate-800/30">
+          <h2 class="text-xl font-semibold flex items-center">
+            <i data-lucide="history" class="w-5 h-5 mr-2 text-amber-400"></i>
+            Recent Activity
+          </h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr
+                class="bg-slate-800/20 text-slate-400 text-sm whitespace-nowrap"
+              >
+                <th class="p-4 font-medium uppercase tracking-wider">
+                  Time (UTC)
+                </th>
+                <th class="p-4 font-medium uppercase tracking-wider">User</th>
+                <th class="p-4 font-medium uppercase tracking-wider">Grid</th>
+                <th class="p-4 font-medium uppercase tracking-wider">Media</th>
+                <th class="p-4 font-medium uppercase tracking-wider">
+                  Processing Time
+                </th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody" class="divide-y divide-slate-700/50">
+              <!-- Populated by JS -->
+              <tr>
+                <td
+                  colspan="5"
+                  class="p-8 text-center text-slate-500 animate-pulse"
+                >
+                  Loading data...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Init Lucide Icons
+      lucide.createIcons();
+
+      // Chart defaults for dark mode
+      Chart.defaults.color = "#94a3b8";
+      Chart.defaults.borderColor = "rgba(255, 255, 255, 0.05)";
+      Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+
+      let timelineChart, gridsChart;
+
+      async function fetchStats() {
+        try {
+          const res = await fetch("/api/stats");
+          const data = await res.json();
+
+          document.getElementById("m-total-images").textContent =
+            data.total_images;
+          document.getElementById("m-total-users").textContent =
+            data.total_users;
+          document.getElementById("m-active-7d").textContent =
+            data.active_users_7d;
+          document.getElementById("m-constant-users").textContent =
+            data.constant_users;
+
+          renderGridsChart(data.popular_grids);
+        } catch (err) {
+          console.error("Error fetching stats:", err);
+        }
+      }
+
+      async function fetchTimeline() {
+        try {
+          const res = await fetch("/api/timeline");
+          const data = await res.json();
+          renderTimelineChart(data);
+        } catch (err) {
+          console.error("Error fetching timeline:", err);
+        }
+      }
+
+      async function fetchLogs() {
+        try {
+          const res = await fetch("/api/logs?limit=15");
+          const logs = await res.json();
+
+          const tbody = document.getElementById("logs-tbody");
+          tbody.innerHTML = "";
+
+          if (logs.length === 0) {
+            tbody.innerHTML =
+              '<tr><td colspan="5" class="p-8 text-center text-slate-500 italic">No recent activity found.</td></tr>';
+            return;
+          }
+
+          logs.forEach((log) => {
+            const tr = document.createElement("tr");
+            tr.className =
+              "hover:bg-slate-800/40 transition-colors group cursor-default";
+
+            const date = new Date(log.timestamp + "Z");
+            const timeStr = date.toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            const dateStr = date.toLocaleDateString([], {
+              month: "short",
+              day: "numeric",
+            });
+
+            let mediaIcon =
+              log.media_type === "video"
+                ? '<i data-lucide="video" class="w-4 h-4 inline text-blue-400"></i>'
+                : '<i data-lucide="image" class="w-4 h-4 inline text-emerald-400"></i>';
+
+            const procTime = log.processing_time
+              ? log.processing_time > 5
+                ? `<span class="text-amber-400">${log.processing_time.toFixed(1)}s</span>`
+                : `<span class="text-emerald-400">${log.processing_time.toFixed(1)}s</span>`
+              : '<span class="text-slate-500">-</span>';
+
+            tr.innerHTML = `
+                        <td class="p-4 text-slate-300 font-mono text-sm group-hover:text-white transition-colors">
+                            <span class="text-xs text-slate-500 mr-2">${dateStr}</span>${timeStr}
+                        </td>
+                        <td class="p-4 font-medium text-white flex items-center">
+                            <i data-lucide="user" class="w-4 h-4 mr-2 text-slate-500"></i>
+                            ${log.first_name || log.username} <span class="text-xs text-slate-500 font-normal ml-2">(@${log.username})</span>
+                        </td>
+                        <td class="p-4">
+                            <span class="px-2 py-1 rounded bg-indigo-500/20 text-xs font-bold text-indigo-300 border border-indigo-500/30">${log.grid}</span>
+                        </td>
+                        <td class="p-4 text-slate-400 flex items-center">
+                            ${mediaIcon} <span class="ml-2 capitalize text-sm">${log.media_type}</span>
+                        </td>
+                        <td class="p-4 text-sm font-mono">
+                            ${procTime}
+                        </td>
+                    `;
+            tbody.appendChild(tr);
+          });
+
+          lucide.createIcons();
+        } catch (err) {
+          console.error("Error fetching logs:", err);
+        }
+      }
+
+      function renderGridsChart(gridsData) {
+        const ctx = document.getElementById("gridsChart").getContext("2d");
+
+        if (gridsChart) gridsChart.destroy();
+
+        if (!gridsData || gridsData.length === 0) return;
+
+        const labels = gridsData.map((d) => `${d.cols}x${d.rows}`);
+        const data = gridsData.map((d) => d.count);
+
+        gridsChart = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                data: data,
+                backgroundColor: [
+                  "rgba(167, 139, 250, 0.9)", // purple-400
+                  "rgba(96, 165, 250, 0.9)", // blue-400
+                  "rgba(52, 211, 153, 0.9)", // emerald-400
+                  "rgba(251, 191, 36, 0.9)", // amber-400
+                  "rgba(244, 114, 182, 0.9)", // pink-400
+                ],
+                borderWidth: 2,
+                borderColor: "#0f172a",
+                hoverOffset: 6,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: {
+                  padding: 20,
+                  usePointStyle: true,
+                  pointStyle: "circle",
+                },
+              },
+              tooltip: {
+                backgroundColor: "rgba(15, 23, 42, 0.9)",
+                titleFont: { size: 14 },
+                bodyFont: { size: 14 },
+                padding: 12,
+                cornerRadius: 8,
+                borderColor: "rgba(255,255,255,0.1)",
+                borderWidth: 1,
+              },
+            },
+            cutout: "75%",
+          },
+        });
+      }
+
+      function renderTimelineChart(timelineData) {
+        const ctx = document.getElementById("timelineChart").getContext("2d");
+
+        if (timelineChart) timelineChart.destroy();
+
+        // Handle empty data
+        if (!timelineData || timelineData.length === 0) {
+          const today = new Date().toISOString().split("T")[0];
+          timelineData = [{ date: today, count: 0 }];
+        }
+
+        const labels = timelineData.map((d) => {
+          const parts = d.date.split("-");
+          return `${parts[1]}/${parts[2]}`; // MM/DD
+        });
+        const data = timelineData.map((d) => d.count);
+
+        // Create gradient
+        const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+        gradient.addColorStop(0, "rgba(56, 189, 248, 0.5)"); // sky-400
+        gradient.addColorStop(1, "rgba(56, 189, 248, 0.0)");
+
+        timelineChart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: " Images Processed",
+                data: data,
+                fill: true,
+                backgroundColor: gradient,
+                borderColor: "rgba(56, 189, 248, 1)",
+                borderWidth: 3,
+                tension: 0.4,
+                pointBackgroundColor: "rgba(15, 23, 42, 1)",
+                pointBorderColor: "rgba(56, 189, 248, 1)",
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                pointHoverBackgroundColor: "rgba(56, 189, 248, 1)",
+                pointHoverBorderColor: "#fff",
+                pointHoverBorderWidth: 2,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: "index",
+              intersect: false,
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: "rgba(15, 23, 42, 0.9)",
+                titleFont: { size: 14 },
+                bodyFont: { size: 14, weight: "bold" },
+                padding: 12,
+                cornerRadius: 8,
+                borderColor: "rgba(255,255,255,0.1)",
+                borderWidth: 1,
+                displayColors: false,
+              },
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  precision: 0,
+                  font: { family: "'Inter', sans-serif" },
+                },
+                grid: {
+                  color: "rgba(255, 255, 255, 0.05)",
+                  drawBorder: false,
+                },
+              },
+              x: {
+                grid: { display: false },
+                ticks: { font: { family: "'Inter', sans-serif" } },
+              },
+            },
+          },
+        });
+      }
+
+      // Initialize dashboard
+      function init() {
+        fetchStats();
+        fetchTimeline();
+        fetchLogs();
+
+        // Refresh data every 15 seconds
+        setInterval(() => {
+          fetchStats();
+          fetchTimeline();
+          fetchLogs();
+        }, 15000);
+      }
+
+      document.addEventListener("DOMContentLoaded", init);
+    </script>
+  </body>
+</html>
