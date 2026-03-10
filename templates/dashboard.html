@@ -12,145 +12,117 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
       body {
-        background-color: #0f172a;
-        color: #f8fafc;
+        background-color: #f4f4f5;
+        color: #000000;
         font-family: "Inter", system-ui, sans-serif;
       }
-      .glass-panel {
-        background: rgba(30, 41, 59, 0.7);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 1rem;
-        box-shadow:
-          0 4px 6px -1px rgba(0, 0, 0, 0.1),
-          0 2px 4px -1px rgba(0, 0, 0, 0.06);
-        transition:
-          transform 0.2s,
-          box-shadow 0.2s;
+      .square-panel {
+        background: #ffffff;
+        border: 2px solid #000000;
+        border-radius: 0;
+        box-shadow: 4px 4px 0px 0px #000000;
+        transition: transform 0.1s, box-shadow 0.1s;
       }
-      .glass-panel:hover {
-        box-shadow:
-          0 10px 15px -3px rgba(0, 0, 0, 0.2),
-          0 4px 6px -2px rgba(0, 0, 0, 0.1);
+      .square-panel:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 6px 6px 0px 0px #000000;
       }
     </style>
   </head>
   <body class="min-h-screen p-4 sm:p-8">
-    <div class="max-w-7xl mx-auto space-y-6">
+    <div class="max-w-7xl mx-auto space-y-8">
       <!-- Header -->
-      <header class="flex justify-between items-center glass-panel p-6">
+      <header class="flex justify-between items-center square-panel p-6">
         <div>
-          <h1
-            class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400"
-          >
+          <h1 class="text-3xl font-black uppercase tracking-tight">
             Bot Analytics Dashboard
           </h1>
-          <p class="text-slate-400 mt-1">
-            Real-time statistics and usage tracking
+          <p class="text-black font-semibold mt-1 uppercase text-sm tracking-widest">
+            Real-time statistics & usage tracking
           </p>
         </div>
         <div class="hidden sm:block">
-          <i
-            data-lucide="activity"
-            class="text-emerald-400 w-10 h-10 animate-pulse"
-          ></i>
+          <i data-lucide="box" class="text-black w-10 h-10 animate-bounce"></i>
         </div>
       </header>
 
       <!-- Top Metrics Cards -->
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
-        <div class="glass-panel p-6 flex flex-col">
-          <div class="flex items-center text-slate-400 mb-2 font-semibold">
-            <i data-lucide="image" class="w-5 h-5 mr-2 text-indigo-400"></i>
-            Images Processed
+        <div class="square-panel p-6 flex flex-col">
+          <div class="flex items-center text-black mb-2 text-xs font-bold uppercase tracking-widest">
+            <i data-lucide="image" class="w-4 h-4 mr-2"></i> Images
           </div>
-          <div class="text-4xl font-bold text-white mt-1" id="m-total-images">
-            --
-          </div>
+          <div class="text-4xl font-black mt-1" id="m-total-images">--</div>
         </div>
 
-        <div class="glass-panel p-6 flex flex-col">
-          <div class="flex items-center text-slate-400 mb-2 font-semibold">
-            <i data-lucide="users" class="w-5 h-5 mr-2 text-blue-400"></i> Total
-            Users
+        <div class="square-panel p-6 flex flex-col">
+          <div class="flex items-center text-black mb-2 text-xs font-bold uppercase tracking-widest">
+            <i data-lucide="users" class="w-4 h-4 mr-2"></i> Users
           </div>
-          <div class="text-4xl font-bold text-white mt-1" id="m-total-users">
-            --
-          </div>
+          <div class="text-4xl font-black mt-1" id="m-total-users">--</div>
         </div>
 
-        <div class="glass-panel p-6 flex flex-col">
-          <div class="flex items-center text-slate-400 mb-2 font-semibold">
-            <i
-              data-lucide="user-check"
-              class="w-5 h-5 mr-2 text-emerald-400"
-            ></i>
-            Active (7 Days)
+        <div class="square-panel p-6 flex flex-col">
+          <div class="flex items-center text-black mb-2 text-xs font-bold uppercase tracking-widest">
+            <i data-lucide="user-check" class="w-4 h-4 mr-2"></i> Active (7D)
           </div>
-          <div class="text-4xl font-bold text-white mt-1" id="m-active-7d">
-            --
-          </div>
+          <div class="text-4xl font-black mt-1" id="m-active-7d">--</div>
         </div>
 
-        <div class="glass-panel p-6 flex flex-col">
-          <div class="flex items-center text-slate-400 mb-2 font-semibold">
-            <i data-lucide="repeat" class="w-5 h-5 mr-2 text-amber-400"></i>
-            Power Users (>3 Uses)
+        <div class="square-panel p-6 flex flex-col">
+          <div class="flex items-center text-black mb-2 text-xs font-bold uppercase tracking-widest">
+            <i data-lucide="repeat" class="w-4 h-4 mr-2"></i> Power
           </div>
-          <div class="text-4xl font-bold text-white mt-1" id="m-constant-users">
-            --
-          </div>
+          <div class="text-4xl font-black mt-1" id="m-constant-users">--</div>
         </div>
 
-        <div class="glass-panel p-6 flex flex-col">
-          <div class="flex items-center text-slate-400 mb-2 text-sm font-semibold">
-            <i data-lucide="clock" class="w-4 h-4 mr-1 text-emerald-400"></i> Avg Processing
+        <div class="square-panel p-6 flex flex-col">
+          <div class="flex items-center text-black mb-2 text-xs font-bold uppercase tracking-widest">
+            <i data-lucide="clock" class="w-4 h-4 mr-2"></i> Avg Time
           </div>
-          <div class="grid grid-cols-2 gap-2 mt-1">
+          <div class="grid grid-cols-2 gap-2 mt-1 border-t-2 border-black pt-2">
             <div>
-              <div class="text-xs text-slate-500 uppercase tracking-wider">Photo</div>
-              <div class="text-2xl font-bold text-white" id="m-avg-static">--</div>
+              <div class="text-[10px] font-bold uppercase tracking-widest mb-1">Photo</div>
+              <div class="text-xl font-black" id="m-avg-static">--</div>
             </div>
             <div>
-              <div class="text-xs text-slate-500 uppercase tracking-wider">Video</div>
-              <div class="text-2xl font-bold text-white" id="m-avg-video">--</div>
+              <div class="text-[10px] font-bold uppercase tracking-widest mb-1">Video</div>
+              <div class="text-xl font-black" id="m-avg-video">--</div>
             </div>
           </div>
         </div>
 
-        <div class="glass-panel p-6 flex flex-col">
-          <div class="flex items-center text-slate-400 mb-2 text-sm font-semibold">
-            <i data-lucide="layers" class="w-4 h-4 mr-1 text-purple-400"></i> Media Types
+        <div class="square-panel p-6 flex flex-col">
+          <div class="flex items-center text-black mb-2 text-xs font-bold uppercase tracking-widest">
+            <i data-lucide="layers" class="w-4 h-4 mr-2"></i> Media
           </div>
-          <div class="grid grid-cols-2 gap-2 mt-1 hidden" id="media-stats-container">
+          <div class="grid grid-cols-2 gap-2 mt-1 border-t-2 border-black pt-2 hidden" id="media-stats-container">
             <div>
-              <div class="text-xs text-slate-500 uppercase tracking-wider">Photo</div>
-              <div class="text-2xl font-bold text-emerald-400" id="m-type-static">--</div>
+              <div class="text-[10px] font-bold uppercase tracking-widest mb-1">Photo</div>
+              <div class="text-xl font-black" id="m-type-static">--</div>
             </div>
             <div>
-              <div class="text-xs text-slate-500 uppercase tracking-wider">Video</div>
-              <div class="text-2xl font-bold text-blue-400" id="m-type-video">--</div>
+              <div class="text-[10px] font-bold uppercase tracking-widest mb-1">Video</div>
+              <div class="text-xl font-black" id="m-type-video">--</div>
             </div>
           </div>
-          <div class="text-2xl font-bold text-slate-500 mt-1" id="media-stats-empty">--</div>
+          <div class="text-2xl font-black mt-1" id="media-stats-empty">--</div>
         </div>
       </div>
 
       <!-- Charts Row -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="glass-panel p-6 lg:col-span-2">
-          <h2 class="text-xl font-semibold mb-4 flex items-center">
-            <i data-lucide="trending-up" class="w-5 h-5 mr-2 text-blue-400"></i>
-            Usage Over Time (30 Days)
+        <div class="square-panel p-6 lg:col-span-2">
+          <h2 class="text-lg font-black uppercase tracking-widest mb-6 border-b-2 border-black pb-2 flex items-center">
+            <i data-lucide="trending-up" class="w-5 h-5 mr-3 flex-shrink-0"></i> Timeline (30 Days)
           </h2>
           <div class="relative h-72">
             <canvas id="timelineChart"></canvas>
           </div>
         </div>
-        <div class="glass-panel p-6">
-          <h2 class="text-xl font-semibold mb-4 flex items-center">
-            <i data-lucide="pie-chart" class="w-5 h-5 mr-2 text-purple-400"></i>
-            Popular Grids
+        <div class="square-panel p-6">
+          <h2 class="text-lg font-black uppercase tracking-widest mb-6 border-b-2 border-black pb-2 flex items-center">
+            <i data-lucide="pie-chart" class="w-5 h-5 mr-3 flex-shrink-0"></i> Top Grids
           </h2>
           <div class="relative h-72">
             <canvas id="gridsChart"></canvas>
@@ -159,38 +131,27 @@
       </div>
 
       <!-- Recent Logs Table -->
-      <div class="glass-panel overflow-hidden">
-        <div class="p-6 border-b border-slate-700/50 bg-slate-800/30">
-          <h2 class="text-xl font-semibold flex items-center">
-            <i data-lucide="history" class="w-5 h-5 mr-2 text-amber-400"></i>
-            Recent Activity
+      <div class="square-panel overflow-hidden">
+        <div class="p-6 border-b-2 border-black bg-white">
+          <h2 class="text-lg font-black uppercase tracking-widest flex items-center">
+            <i data-lucide="history" class="w-5 h-5 mr-3"></i> Recent Activity
           </h2>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
+        <div class="overflow-x-auto bg-white p-6">
+          <table class="w-full text-left font-mono text-sm border-collapse">
             <thead>
-              <tr
-                class="bg-slate-800/20 text-slate-400 text-sm whitespace-nowrap"
-              >
-                <th class="p-4 font-medium uppercase tracking-wider">
-                  Time (UTC)
-                </th>
-                <th class="p-4 font-medium uppercase tracking-wider">User</th>
-                <th class="p-4 font-medium uppercase tracking-wider">Grid</th>
-                <th class="p-4 font-medium uppercase tracking-wider">Media</th>
-                <th class="p-4 font-medium uppercase tracking-wider">
-                  Processing Time
-                </th>
+              <tr class="text-black uppercase tracking-widest font-black border-b-2 border-black">
+                <th class="py-3 px-2">Time (UTC)</th>
+                <th class="py-3 px-2">User</th>
+                <th class="py-3 px-2">Grid</th>
+                <th class="py-3 px-2">Media</th>
+                <th class="py-3 px-2">Proc. Time</th>
               </tr>
             </thead>
-            <tbody id="logs-tbody" class="divide-y divide-slate-700/50">
-              <!-- Populated by JS -->
+            <tbody id="logs-tbody">
               <tr>
-                <td
-                  colspan="5"
-                  class="p-8 text-center text-slate-500 animate-pulse"
-                >
-                  Loading data...
+                <td colspan="5" class="py-8 text-center font-bold animate-pulse">
+                  LOADING...
                 </td>
               </tr>
             </tbody>
@@ -203,10 +164,10 @@
       // Init Lucide Icons
       lucide.createIcons();
 
-      // Chart defaults for dark mode
-      Chart.defaults.color = "#94a3b8";
-      Chart.defaults.borderColor = "rgba(255, 255, 255, 0.05)";
+      // Chart defaults for B&W Style
+      Chart.defaults.color = "#000000";
       Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+      Chart.defaults.font.weight = "bold";
 
       let timelineChart, gridsChart;
 
@@ -215,22 +176,16 @@
           const res = await fetch("/api/stats");
           const data = await res.json();
 
-          document.getElementById("m-total-images").textContent =
-            data.total_images;
-          document.getElementById("m-total-users").textContent =
-            data.total_users;
-          document.getElementById("m-active-7d").textContent =
-            data.active_users_7d;
-          document.getElementById("m-constant-users").textContent =
-            data.constant_users;
+          document.getElementById("m-total-images").textContent = data.total_images;
+          document.getElementById("m-total-users").textContent = data.total_users;
+          document.getElementById("m-active-7d").textContent = data.active_users_7d;
+          document.getElementById("m-constant-users").textContent = data.constant_users;
 
-          // Process new average times
           if (data.avg_processing_times) {
             document.getElementById("m-avg-static").textContent = data.avg_processing_times.static ? data.avg_processing_times.static.toFixed(1) + 's' : '--';
             document.getElementById("m-avg-video").textContent = data.avg_processing_times.video ? data.avg_processing_times.video.toFixed(1) + 's' : '--';
           }
 
-          // Process new media counts
           if (data.media_breakdown && Object.keys(data.media_breakdown).length > 0) {
             document.getElementById("media-stats-empty").classList.add("hidden");
             document.getElementById("media-stats-container").classList.remove("hidden");
@@ -263,17 +218,14 @@
           tbody.innerHTML = "";
 
           if (logs.length === 0) {
-            tbody.innerHTML =
-              '<tr><td colspan="5" class="p-8 text-center text-slate-500 italic">No recent activity found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center font-bold italic">NO ACTIVITY</td></tr>';
             return;
           }
 
           logs.forEach((log) => {
             const tr = document.createElement("tr");
-            tr.className =
-              "hover:bg-slate-800/40 transition-colors group cursor-default";
+            tr.className = "hover:bg-gray-100 transition-colors cursor-default";
 
-            // Fix Invalid Date format by appending Z only if it isn't fully ISO-8601 formatted with timezone
             let rawTime = log.timestamp;
             if (!rawTime.endsWith('Z') && !rawTime.includes('+')) {
               rawTime += 'Z';
@@ -281,48 +233,39 @@
             
             const date = new Date(rawTime);
             let timeStr = "--:--";
-            let dateStr = "Unknown";
+            let dateStr = "???";
             
             if (!isNaN(date.getTime())) {
-                timeStr = date.toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
-                dateStr = date.toLocaleDateString([], {
-                  month: "short",
-                  day: "numeric",
-                });
+                timeStr = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                dateStr = date.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase();
             }
 
-            let mediaIcon =
-              log.media_type === "video"
-                ? '<i data-lucide="video" class="w-4 h-4 inline text-blue-400"></i>'
-                : '<i data-lucide="image" class="w-4 h-4 inline text-emerald-400"></i>';
+            let mediaIcon = log.media_type === "video"
+                ? '<i data-lucide="video" class="w-4 h-4 inline"></i>'
+                : '<i data-lucide="image" class="w-4 h-4 inline"></i>';
 
             const procTime = log.processing_time
-              ? log.processing_time > 5
-                ? `<span class="text-amber-400">${log.processing_time.toFixed(1)}s</span>`
-                : `<span class="text-emerald-400">${log.processing_time.toFixed(1)}s</span>`
-              : '<span class="text-slate-500">-</span>';
+              ? `<span class="font-bold">${log.processing_time.toFixed(1)}s</span>`
+              : '<span>-</span>';
 
             tr.innerHTML = `
-                        <td class="p-4 text-slate-300 font-mono text-sm group-hover:text-white transition-colors">
-                            <span class="text-xs text-slate-500 mr-2">${dateStr}</span>${timeStr}
-                        </td>
-                        <td class="p-4 font-medium text-white flex items-center">
-                            <i data-lucide="user" class="w-4 h-4 mr-2 text-slate-500"></i>
-                            ${log.first_name || log.username} <span class="text-xs text-slate-500 font-normal ml-2">(@${log.username})</span>
-                        </td>
-                        <td class="p-4">
-                            <span class="px-2 py-1 rounded bg-indigo-500/20 text-xs font-bold text-indigo-300 border border-indigo-500/30">${log.grid}</span>
-                        </td>
-                        <td class="p-4 text-slate-400 flex items-center">
-                            ${mediaIcon} <span class="ml-2 capitalize text-sm">${log.media_type}</span>
-                        </td>
-                        <td class="p-4 text-sm font-mono">
-                            ${procTime}
-                        </td>
-                    `;
+                <td class="py-4 px-2 border-b border-black">
+                    <span class="font-bold mr-2 text-xs border-r-2 border-black pr-2">${dateStr}</span>${timeStr}
+                </td>
+                <td class="py-4 px-2 font-bold flex items-center border-b border-black">
+                    <i data-lucide="user" class="w-4 h-4 mr-2"></i>
+                    ${log.first_name || log.username} <span class="font-normal text-xs ml-2">(@${log.username})</span>
+                </td>
+                <td class="py-4 px-2 border-b border-black">
+                    <span class="px-2 py-1 bg-black text-white font-bold tracking-widest text-xs">${log.grid}</span>
+                </td>
+                <td class="py-4 px-2 border-b border-black uppercase font-bold flex items-center text-xs">
+                    ${mediaIcon} <span class="ml-2">${log.media_type}</span>
+                </td>
+                <td class="py-4 px-2 border-b border-black text-xs">
+                    ${procTime}
+                </td>
+            `;
             tbody.appendChild(tr);
           });
 
@@ -334,9 +277,7 @@
 
       function renderGridsChart(gridsData) {
         const ctx = document.getElementById("gridsChart").getContext("2d");
-
         if (gridsChart) gridsChart.destroy();
-
         if (!gridsData || gridsData.length === 0) return;
 
         const labels = gridsData.map((d) => `${d.cols}x${d.rows}`);
@@ -346,21 +287,13 @@
           type: "doughnut",
           data: {
             labels: labels,
-            datasets: [
-              {
-                data: data,
-                backgroundColor: [
-                  "rgba(167, 139, 250, 0.9)", // purple-400
-                  "rgba(96, 165, 250, 0.9)", // blue-400
-                  "rgba(52, 211, 153, 0.9)", // emerald-400
-                  "rgba(251, 191, 36, 0.9)", // amber-400
-                  "rgba(244, 114, 182, 0.9)", // pink-400
-                ],
-                borderWidth: 2,
-                borderColor: "#0f172a",
-                hoverOffset: 6,
-              },
-            ],
+            datasets: [{
+              data: data,
+              backgroundColor: ["#000000", "#333333", "#666666", "#999999", "#cccccc"],
+              borderWidth: 2,
+              borderColor: "#000000",
+              hoverOffset: 0,
+            }],
           },
           options: {
             responsive: true,
@@ -370,31 +303,33 @@
                 position: "bottom",
                 labels: {
                   padding: 20,
+                  font: { family: "'Inter', sans-serif", weight: "bold", size: 12 },
+                  color: "#000000",
                   usePointStyle: true,
-                  pointStyle: "circle",
+                  pointStyle: 'rect'
                 },
               },
               tooltip: {
-                backgroundColor: "rgba(15, 23, 42, 0.9)",
-                titleFont: { size: 14 },
-                bodyFont: { size: 14 },
+                backgroundColor: "#ffffff",
+                titleColor: "#000000",
+                bodyColor: "#000000",
+                titleFont: { family: "'Inter', sans-serif", size: 14, weight: "bold" },
+                bodyFont: { family: "'Inter', sans-serif", size: 14, weight: "bold" },
                 padding: 12,
-                cornerRadius: 8,
-                borderColor: "rgba(255,255,255,0.1)",
-                borderWidth: 1,
+                cornerRadius: 0, // square corners
+                borderColor: "#000000",
+                borderWidth: 2,
               },
             },
-            cutout: "75%",
+            cutout: "60%",
           },
         });
       }
 
       function renderTimelineChart(timelineData) {
         const ctx = document.getElementById("timelineChart").getContext("2d");
-
         if (timelineChart) timelineChart.destroy();
 
-        // Handle empty data
         if (!timelineData || timelineData.length === 0) {
           const today = new Date().toISOString().split("T")[0];
           timelineData = [{ date: today, count: 0 }];
@@ -402,38 +337,32 @@
 
         const labels = timelineData.map((d) => {
           const parts = d.date.split("-");
-          return `${parts[1]}/${parts[2]}`; // MM/DD
+          return `${parts[1]}/${parts[2]}`;
         });
         const data = timelineData.map((d) => d.count);
-
-        // Create gradient
-        const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-        gradient.addColorStop(0, "rgba(56, 189, 248, 0.5)"); // sky-400
-        gradient.addColorStop(1, "rgba(56, 189, 248, 0.0)");
 
         timelineChart = new Chart(ctx, {
           type: "line",
           data: {
             labels: labels,
-            datasets: [
-              {
-                label: " Images Processed",
-                data: data,
-                fill: true,
-                backgroundColor: gradient,
-                borderColor: "rgba(56, 189, 248, 1)",
-                borderWidth: 3,
-                tension: 0.4,
-                pointBackgroundColor: "rgba(15, 23, 42, 1)",
-                pointBorderColor: "rgba(56, 189, 248, 1)",
-                pointBorderWidth: 2,
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                pointHoverBackgroundColor: "rgba(56, 189, 248, 1)",
-                pointHoverBorderColor: "#fff",
-                pointHoverBorderWidth: 2,
-              },
-            ],
+            datasets: [{
+              label: " PROCESSES",
+              data: data,
+              fill: false,
+              backgroundColor: "#000000",
+              borderColor: "#000000",
+              borderWidth: 3,
+              tension: 0, // sharp straight lines
+              stepped: true, // stepped line gives a strong square aesthetic
+              pointBackgroundColor: "#ffffff",
+              pointBorderColor: "#000000",
+              pointBorderWidth: 2,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              pointHoverBackgroundColor: "#000000",
+              pointHoverBorderColor: "#000000",
+              pointHoverBorderWidth: 2,
+            }],
           },
           options: {
             responsive: true,
@@ -445,13 +374,15 @@
             plugins: {
               legend: { display: false },
               tooltip: {
-                backgroundColor: "rgba(15, 23, 42, 0.9)",
-                titleFont: { size: 14 },
-                bodyFont: { size: 14, weight: "bold" },
+                backgroundColor: "#ffffff",
+                titleColor: "#000000",
+                bodyColor: "#000000",
+                titleFont: { family: "'Inter', sans-serif", size: 12, weight: "black" },
+                bodyFont: { family: "'Inter', sans-serif", size: 14, weight: "bold" },
                 padding: 12,
-                cornerRadius: 8,
-                borderColor: "rgba(255,255,255,0.1)",
-                borderWidth: 1,
+                cornerRadius: 0,
+                borderColor: "#000000",
+                borderWidth: 2,
                 displayColors: false,
               },
             },
@@ -460,29 +391,31 @@
                 beginAtZero: true,
                 ticks: {
                   precision: 0,
-                  font: { family: "'Inter', sans-serif" },
+                  font: { family: "'Inter', sans-serif", weight: "bold" },
+                  color: "#000000",
                 },
                 grid: {
-                  color: "rgba(255, 255, 255, 0.05)",
-                  drawBorder: false,
+                  color: "#e5e5e5",
+                  drawBorder: true,
+                  borderColor: "#000000",
+                  borderWidth: 2,
                 },
               },
               x: {
                 grid: { display: false },
-                ticks: { font: { family: "'Inter', sans-serif" } },
+                ticks: { font: { family: "'Inter', sans-serif", weight: "bold" }, color: "#000000" },
+                border: { color: "#000000", width: 2 }
               },
             },
           },
         });
       }
 
-      // Initialize dashboard
       function init() {
         fetchStats();
         fetchTimeline();
         fetchLogs();
 
-        // Refresh data every 15 seconds
         setInterval(() => {
           fetchStats();
           fetchTimeline();
