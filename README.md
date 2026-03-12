@@ -1,4 +1,4 @@
-# Packs for Yana
+# Video and Images into emoji-packs
 
 A Telegram bot that converts your photos, GIFs, and videos into custom Telegram emoji packs! Simply send a media file, and the bot will slice it into a grid of 100x100 emojis, ready to be added to your Telegram account.
 
@@ -11,6 +11,8 @@ A Telegram bot that converts your photos, GIFs, and videos into custom Telegram 
 - **Task Cancellation**: Users can cancel queued tasks via an inline keyboard button.
 - **Analytics Dashboard**: Includes a built-in Basic Auth-protected web dashboard (Flask + Waitress) to view bot usage stats, popular grids, and processing times.
 - **Database Support**: Uses SQLite by default for local development and automatically switches to PostgreSQL if a `DATABASE_URL` is provided (perfect for Koyeb, Heroku, etc.).
+
+![dmeo img](https://upwork-usw2-prod-agora-file-storage.s3.us-west-2.amazonaws.com/profile/portfolio/thumbnail/ae770c4ef7a874526c8798b8468fec4c?response-content-disposition=inline%3B%20filename%3D%22image_original%22%3B%20filename%2A%3Dutf-8%27%27image_original&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEK7%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJHMEUCIQCd1JCMJm0adXGccS7w9jmPedaZrSMx13o8V6nkuHHUQQIgZYX6g7hB3KIq77aCi78IE8JbwWiPJB1S%2BedJcobRV7UqkgUIdxAAGgw3Mzk5MzkxNzM4MTkiDODE%2FPalsFDGmzM5pirvBIGrN5CBGJ01Jco0mJl%2Fuhug7%2FweFGkKbprgby0orbbPmbLSq4IxtuHVy72W9J4SqsfsNZcCvNI0%2Bfp09Jr0pzX14zswhmaPg%2Fn5OzG2JfyOJuPuXAGEtj5GfSxy%2Bv2wXhWIkJKMN7z4fDELskLKf9EJ2%2BmTwVhgLY3ZQzR3xRr2fXomlOcaoTK9w49mETwaItaxKt2juojw9g10o6a4nMvVdlREYaEuZPpp9QUf5q3sam4t8rzv%2Bn6m39oLdaw79qXcKillaFy0Fd8Cc5vDgKtgdEhr8f4DqmOLT1LKEaC3ToVl4TBJWYMFKmhZtFxlssLqHawpMmZOUm884aMtuIdpfW4vPQ%2BBIXEYxLM5pv%2F0TzJtf3MB94LXAyoQEFS3zx7%2BfXJM3%2FVG4RwZIj2mGL%2FFhd0RjJZiTirss%2BfYpJCUIrsqxIsnM5pAsG0iDHpkUcsFInvSYGhAglxwJjTap%2BEBPhJnWZG0nkZPx4FVt49hm5w9Ue2HjebRGCZirH5JMk3DvrW3PZMFeyBgZ8lol118tqh5u97tFGXt1KbbHVYlPwGB4P1zUN9XyoZsUtxP1R3NV9vuiUyGPfKqhsba54OoxSQAeflqjlZaBr27ZGgN36Fth0ecUNWAcYsVgmmUYBZdeHLg%2BtRSODWuNfGQ%2FIAMEtMVgaSNzeOl3YIOgRwETdF78zHdvmhVi5uDHVkZax%2FJ1f%2FF3862E4hwZ%2BSb%2BytCInRiE1uxRPvHn%2FOP8x4lJi8yJDdqJtRLC65yYP2LZof8kYPxGAx%2B%2B2ExBYC36jgcsU8nWCUrcv5Bqa%2FAmpa88zkb4wIyKLG4rFteML%2BIMISIy80GOpkBIxxpwN3ZNILTZeFkgZhwpqZRCJznOXZ7XPcsn1X2Qifgk5g0kyzN1%2Fb0K9CIAuIEUObxzF%2FG6Y4XXcOJc15R2nI8FfYEndKWpbOK4KFzbcEE18UYuIJkzZEW%2Bq%2F%2Fy%2B35%2FIAKrS22I5yzgWUHG1LVokAZ2YiXhv7KHbdT0pd2ageZWg3qlAiGSViuZmRnDF9qPQykKTfrXzkw&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20260312T140050Z&X-Amz-SignedHeaders=host&X-Amz-Expires=1799&X-Amz-Credential=ASIA2YR6PYW543TEBQWL%2F20260312%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Signature=3ad884714b1cad7dd2c10106e76d98509d2500c87137664367f8d3f92eb249a8)
 
 ## Tech Stack
 
